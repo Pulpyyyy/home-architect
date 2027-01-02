@@ -530,6 +530,8 @@ export class HomeArchitectCanvas extends LitElement {
   private lastEmittedProject: HomeArchitectProject | null = null;
   /** Dernier projet affecté par le canevas lui-même (distingue un remplacement par le parent pendant un geste). */
   private localProject: HomeArchitectProject | null = null;
+  /** Projet de départ du geste qui a produit localProject. */
+  private localBase: HomeArchitectProject | null = null;
   private selectionPruned = false;
   private keyboardBound = false;
   /** Incrémenté quand l'état d'une entité affichée (ou la langue, l'unité, le thème) change : clé des caches d'affichage. */
@@ -2555,6 +2557,11 @@ export class HomeArchitectCanvas extends LitElement {
   private handleExternalProjectDuringGesture(old: HomeArchitectProject | undefined): void {
     const it = this.interaction;
     if (!('base' in it)) return;
+    // Le parent s'est seulement redessiné et redonne le projet de départ : le geste continue.
+    if (this.project === it.base && this.localBase === it.base && this.localProject) {
+      this.project = this.localProject;
+      return;
+    }
     if (old === it.base) {
       it.base = this.project;
       return;
@@ -2589,6 +2596,7 @@ export class HomeArchitectCanvas extends LitElement {
   /** Projet modifié par le canevas lui-même (glisser en cours, modification validée, geste annulé). */
   private setLocalProject(next: HomeArchitectProject): void {
     this.localProject = next;
+    this.localBase = 'base' in this.interaction ? this.interaction.base : null;
     this.project = next;
   }
 
