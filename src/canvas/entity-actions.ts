@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { EntityBinding, TapActionType } from '../core/types';
 import { defaultTapAction, serviceForTap } from '../core/project-model';
 import { exceedsTapSlop } from './gestures';
@@ -94,13 +96,15 @@ export function runEntityAction(
     case 'service': {
       const callService = ctx.hass?.callService;
       if (typeof callService !== 'function') {
-        ctx.onError('Home Assistant est indisponible.');
+        ctx.onError(localize('canvas.action.no_ha'));
         break;
       }
       const fail = (err: unknown) => {
         console.error(`[home-architect] ${plan.domain}.${plan.service} (${plan.entityId}) a échoué :`, err);
         const detail = errorMessage(err);
-        ctx.onError(`Action impossible sur ${plan.entityId}${detail ? ` : ${detail}` : '.'}`);
+        ctx.onError(detail
+          ? localize('canvas.action.failed_detail', { id: plan.entityId, detail })
+          : localize('canvas.action.failed', { id: plan.entityId }));
       };
       try {
         Promise.resolve(callService.call(ctx.hass, plan.domain, plan.service, { entity_id: plan.entityId })).catch(fail);

@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/levels';
 import {
   CustomFurnitureTemplate, EntityBinding, FurnitureItem, HomeArchitectProject, Opening, Point, Room, SelectedElements, Wall
 } from '../core/types';
@@ -365,12 +367,13 @@ export function roomPolygonIssue(points: readonly Point[]): RoomPolygonIssue | n
   return null;
 }
 
-/** Nom par défaut d'une nouvelle pièce : « Pièce N », N étant le premier numéro libre. */
+/** Nom par défaut d'une nouvelle pièce (langue courante) : « Pièce N », N étant le premier numéro libre. */
 export function nextRoomName(rooms: readonly Room[]): string {
   const names = new Set(rooms.map(r => r.name));
+  const base = localize('ui.project.default_room_name');
   let n = rooms.length + 1;
-  while (names.has(`Pièce ${n}`)) n++;
-  return `Pièce ${n}`;
+  while (names.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
 }
 
 /** Nouvelle pièce à partir d'un contour valide (surface à l'axe, comme l'assistant et l'import). */

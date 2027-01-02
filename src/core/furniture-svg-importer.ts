@@ -1,3 +1,4 @@
+import { localize } from '../i18n';
 import {
   CustomFurnitureSvg, CustomFurnitureSvgBox, CustomFurnitureTemplate, FURNITURE_CATEGORIES, FurnitureCategory
 } from './types';
@@ -153,9 +154,9 @@ function parseRawSvgToCustom(svgText: string): CustomFurnitureSvg | null {
 }
 
 function deriveNameFromFilename(filename?: string): string {
-  if (!filename) return 'Meuble SVG';
+  if (!filename) return localize('ui.furniture_import.default_name');
   const base = filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-  if (!base) return 'Meuble SVG';
+  if (!base) return localize('ui.furniture_import.default_name');
   return base.slice(0, 60);
 }
 
@@ -170,7 +171,7 @@ function roundDim(v: number): number {
 export function parseFurnitureSvg(svgText: string, filename?: string): ParsedFurnitureSvg {
   const customSvg = parseRawSvgToCustom(svgText);
   if (!customSvg) {
-    throw new Error('SVG invalide, trop volumineux ou dépourvu de formes vectorielles.');
+    throw new Error(localize('ui.furniture_import.svg'));
   }
   const { width, height } = customSvg.viewBox;
   const ratio = width / height;
@@ -200,13 +201,13 @@ function isFurnitureCategory(v: unknown): v is FurnitureCategory {
  */
 export function parseFurnitureLibraryJson(jsonText: string): CustomFurnitureTemplate[] {
   if (typeof jsonText !== 'string' || jsonText.length > MAX_FURNITURE_LIBRARY_BYTES) {
-    throw new Error('Fichier de bibliothèque JSON invalide ou trop volumineux.');
+    throw new Error(localize('ui.furniture_import.file'));
   }
   let raw: unknown;
   try {
     raw = JSON.parse(jsonText);
   } catch {
-    throw new Error('Syntaxe JSON invalide.');
+    throw new Error(localize('ui.furniture_import.json'));
   }
   const list = Array.isArray(raw)
     ? raw
@@ -214,7 +215,7 @@ export function parseFurnitureLibraryJson(jsonText: string): CustomFurnitureTemp
       ? (raw as Record<string, unknown>).items as unknown[]
       : null;
   if (!list) {
-    throw new Error('Format de bibliothèque non reconnu (tableau `items` attendu).');
+    throw new Error(localize('ui.furniture_import.format'));
   }
   const valid: CustomFurnitureTemplate[] = [];
   for (const entry of list) {
@@ -240,7 +241,7 @@ export function parseFurnitureLibraryJson(jsonText: string): CustomFurnitureTemp
     });
   }
   if (valid.length === 0) {
-    throw new Error('Aucun meuble valide trouvé dans la bibliothèque.');
+    throw new Error(localize('ui.furniture_import.empty'));
   }
   return valid;
 }

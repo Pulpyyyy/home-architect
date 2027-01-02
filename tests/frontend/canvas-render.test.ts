@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  HassDisplayContext, MISSING_ENTITY_TEXT, describeEntity, formatTemperature, hassChangeAffects, heatmapFill,
+  HassDisplayContext, describeEntity, formatTemperature, hassChangeAffects, heatmapFill,
   readTemperature, roomAppearance
 } from '../../src/canvas/entity-display';
 import {
@@ -109,7 +109,7 @@ describe('describeEntity', () => {
     const view = describeEntity(bind('binary_sensor.fumee_ancienne'), hassWith({}));
     expect(view.orphan).toBe(true);
     expect(view.status).toBe('missing');
-    expect(view.stateText).toBe(MISSING_ENTITY_TEXT);
+    expect(view.stateText).toBe('Entité introuvable');
   });
 
   it('sans hass (chargement) : état en attente, pas d’orphelin', () => {

@@ -888,7 +888,7 @@ export class HomeArchitectRoomModal extends LitElement {
   private renderTextureField() {
     return html`
       <div class="form-group">
-        <span class="form-label" id="room-texture-label">Texture / Revêtement de sol (2D & 3D)</span>
+        <span class="form-label" id="room-texture-label">${localize('geometry.room.texture_label')}</span>
         <div class="textures-grid" role="radiogroup" aria-labelledby="room-texture-label">
           ${FLOOR_MATERIAL_CATALOG.map(preset => {
             const checked = this.texture === preset.id;
@@ -915,7 +915,7 @@ export class HomeArchitectRoomModal extends LitElement {
               .checked=${this.applyTextureToAllRooms}
               @change=${(e: Event) => this.applyTextureToAllRooms = (e.target as HTMLInputElement).checked}
             />
-            <span>Appliquer ce revêtement à toutes les pièces de l'étage</span>
+            <span>${localize('geometry.room.texture_apply_all')}</span>
           </label>
         </div>
       </div>

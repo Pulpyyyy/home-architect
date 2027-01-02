@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { EntityBinding, Point, RadarConfig, RadarTargetConfig } from '../core/types';
 
 export const DEFAULT_TARGET_COLORS: readonly string[] = ['#00bcd4', '#ff9800', '#e91e63'];
@@ -233,7 +235,7 @@ export function readLiveRadarTargets(
     const planPosition = smoothTargetPosition(cacheKey, rawPlanPos, useSmoothing);
     live.push({
       index,
-      label: target.label || `Cible ${index + 1}`,
+      label: target.label || localize('canvas.radar.target', { index: index + 1 }),
       kind: raw.kind,
       icon: raw.kind === 'animal' ? '🐱' : '👤',
       color: target.color || DEFAULT_TARGET_COLORS[index % DEFAULT_TARGET_COLORS.length],

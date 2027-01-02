@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import {
   EntityBinding,
   Point,
@@ -209,7 +211,7 @@ export function discoverRadarEntities(
         const distId = matchCandidate(distPatterns);
         const resId = matchCandidate(resPatterns);
         targets.push({
-          label: `Cible ${i}`,
+          label: localize('canvas.radar.target', { index: i }),
           xEntityId: xId,
           yEntityId: yId,
           distanceEntityId: distId,
@@ -304,7 +306,7 @@ export function discoverRadarEntities(
           `sensor.${prefix}_c${i}_res`,
         ]);
         targets.push({
-          label: `Cible ${i}`,
+          label: localize('canvas.radar.target', { index: i }),
           xEntityId: xId,
           yEntityId: yId,
           distanceEntityId: distId,

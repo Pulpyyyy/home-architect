@@ -50,6 +50,8 @@ import { isView3DReady, loadView3D, markView3DFailed } from '../view3d/loader';
 import type {
   HomeArchitect3DView, View3DCameraDetail, View3DHoverDetail, View3DIntro, View3DMessageDetail, View3DPickDetail
 } from '../view3d/view3d-element';
+import { LocalizeController, localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { DraggableHudController, renderDragHandle } from './draggable-hud';
 
 /** Un appui sur le HUD (zoom, cadrage, rotation, 2D/3D, coordonnées, aide, boussole) ne trace jamais rien (v1.0.27). */
@@ -70,14 +72,17 @@ const CAMERA_ANIMATION_MS = 400;
 /** Sous cette largeur (px), le HUD est compacté : préréglages 3D et coordonnées masqués (constat F126). */
 const COMPACT_WIDTH_PX = 600;
 
-/** Préréglages de caméra 3D (inclinaison 0 = vue de dessus) : vues isométriques, de dessus et de face. */
-const CAMERA_PRESETS: ReadonlyArray<{ label: string; title: string; camera: Camera3D }> = [
-  { label: 'SO', title: 'Vue Sud-Ouest (défaut)', camera: { pitchDeg: 45, yawDeg: -35 } },
-  { label: 'SE', title: 'Vue Sud-Est', camera: { pitchDeg: 45, yawDeg: 35 } },
-  { label: 'NE', title: 'Vue Nord-Est', camera: { pitchDeg: 45, yawDeg: 125 } },
-  { label: 'NO', title: 'Vue Nord-Ouest', camera: { pitchDeg: 45, yawDeg: -125 } },
-  { label: 'Top', title: 'Vue de dessus', camera: { pitchDeg: 0, yawDeg: 0 } },
-  { label: 'Face', title: 'Vue de face (depuis le sud)', camera: { pitchDeg: 75, yawDeg: 0 } }
+/**
+ * Préréglages de caméra 3D (inclinaison 0 = vue de dessus) : vues isométriques, de dessus et de face.
+ * Textes : `canvas.preset.<id>` (bouton) et `canvas.preset.<id>_title` (infobulle).
+ */
+const CAMERA_PRESETS: ReadonlyArray<{ id: string; camera: Camera3D }> = [
+  { id: 'sw', camera: { pitchDeg: 45, yawDeg: -35 } },
+  { id: 'se', camera: { pitchDeg: 45, yawDeg: 35 } },
+  { id: 'ne', camera: { pitchDeg: 45, yawDeg: 125 } },
+  { id: 'nw', camera: { pitchDeg: 45, yawDeg: -125 } },
+  { id: 'top', camera: { pitchDeg: 0, yawDeg: 0 } },
+  { id: 'front', camera: { pitchDeg: 75, yawDeg: 0 } }
 ];
 
 function prefersReducedMotion(): boolean {
@@ -108,12 +113,12 @@ const MIN_FURNITURE_SIZE = 0.20;
 const OPENING_SLIDE_STEP = 0.01;
 
 const HINT_DURATION_MS = 1800;
-const WHEEL_HINT = 'Ctrl (⌘ sur Mac) + molette pour zoomer';
 
+/** Clés des messages (traductions du studio, `ui.canvas.*`). */
 const ROOM_ISSUE_MESSAGES: Record<RoomPolygonIssue, string> = {
-  'too-few': "Une pièce a besoin d'au moins 3 angles.",
-  'self-intersecting': 'Contour invalide : deux côtés de la pièce se croisent.',
-  'too-small': 'Pièce trop petite.'
+  'too-few': 'ui.canvas.room_too_few',
+  'self-intersecting': 'ui.canvas.room_self_intersecting',
+  'too-small': 'ui.canvas.room_too_small'
 };
 
 type SnapInfo = Pick<SnapResult, 'snappedTo' | 'guideAngle' | 'smartGuideX' | 'smartGuideY' | 'wallId'>;
@@ -439,6 +444,9 @@ export class HomeArchitectCanvas extends LitElement {
   @state()
   private cutWalls = false;
 
+  /** Nouveau rendu au changement de langue (clé LANGUAGE_CHANGED_KEY). */
+  private readonly i18n = new LocalizeController(this);
+
   /** Mode visite virtuelle FPS dans la vue 3D WebGL. */
   @state()
   private walkthrough3D = false;
@@ -455,15 +463,15 @@ export class HomeArchitectCanvas extends LitElement {
     if (this.lightingMode3D === 'auto') {
       this.lightingMode3D = 'day';
       this.nightMode3D = false;
-      this.flashHint('Éclairage : Jour forcé ☀️');
+      this.flashHint(localize('canvas.lighting.day_hint'));
     } else if (this.lightingMode3D === 'day') {
       this.lightingMode3D = 'night';
       this.nightMode3D = true;
-      this.flashHint('Éclairage : Nuit forcée 🌙');
+      this.flashHint(localize('canvas.lighting.night_hint'));
     } else {
       this.lightingMode3D = 'auto';
       this.nightMode3D = false;
-      this.flashHint('Éclairage : Auto ⛅ (synchro sun.sun)');
+      this.flashHint(localize('canvas.lighting.auto_hint'));
     }
   }
 
@@ -477,9 +485,9 @@ export class HomeArchitectCanvas extends LitElement {
 
   private get lightingModeTitle(): string {
     switch (this.lightingMode3D) {
-      case 'day': return 'Éclairage : Jour forcé (soleil de midi) — Cliquer pour forcer la Nuit (🌙)';
-      case 'night': return 'Éclairage : Nuit forcée (lampes allumées) — Cliquer pour mode Auto (⛅)';
-      default: return 'Éclairage : Automatique (synchro soleil sun.sun) — Cliquer pour forcer le Jour (☀️)';
+      case 'day': return localize('canvas.lighting.day');
+      case 'night': return localize('canvas.lighting.night');
+      default: return localize('canvas.lighting.auto');
     }
   }
 
@@ -731,7 +739,7 @@ export class HomeArchitectCanvas extends LitElement {
     // Carte : la molette fait défiler le tableau de bord ; seul Ctrl/⌘ + molette (ou le pincement du
     // pavé tactile, qui émet Ctrl + molette) zoome le plan (constat F54).
     if (this.isDashboardMode && !zoomGesture) {
-      this.flashHint(WHEEL_HINT);
+      this.flashHint(localize('canvas.hint.wheel'));
       return;
     }
     e.preventDefault();
@@ -1364,7 +1372,7 @@ export class HomeArchitectCanvas extends LitElement {
   private closeRoomDraft(): void {
     const issue = roomPolygonIssue(this.roomDraft);
     if (issue) {
-      this.flashHint(ROOM_ISSUE_MESSAGES[issue]);
+      this.flashHint(localize(ROOM_ISSUE_MESSAGES[issue]));
       return;
     }
     const room = createRoom(this.roomDraft, this.project.rooms);
@@ -1430,7 +1438,7 @@ export class HomeArchitectCanvas extends LitElement {
     if (!dragged && SnappingEngine.distance(start, end) < 1e-9) return; // premier angle posé : attendre le second
     this.rectStart = null;
     this.rectCurrent = null;
-    this.flashHint(ROOM_ISSUE_MESSAGES['too-small']);
+    this.flashHint(localize(ROOM_ISSUE_MESSAGES['too-small']));
   }
 
   private tapOpening(world: Point): void {
@@ -1441,11 +1449,11 @@ export class HomeArchitectCanvas extends LitElement {
     if (!type || !placement) return;
     const { snap, fit } = placement;
     if (!fit.fits) {
-      this.flashHint('Mur trop court pour cette ouverture.');
+      this.flashHint(localize('ui.canvas.wall_too_short'));
       return;
     }
     if (fit.overlaps.length > 0) {
-      this.flashHint('Une ouverture occupe déjà cet emplacement.');
+      this.flashHint(localize('ui.canvas.opening_overlap'));
       return;
     }
     const newOpening: Opening = {
@@ -1959,7 +1967,7 @@ export class HomeArchitectCanvas extends LitElement {
         })),
         err => {
           console.error('[home-architect] Lecture de l\'image déposée impossible :', err);
-          this.flashHint('Image illisible.');
+          this.flashHint(localize('ui.canvas.image_unreadable'));
         }
       );
       return;
@@ -2002,7 +2010,7 @@ export class HomeArchitectCanvas extends LitElement {
     if (payload.kind === 'furniture') {
       const item = createFurniture(payload.furnitureType, world, this.project.rooms, payload.customTemplate);
       if (!item) {
-        this.flashHint('Meuble inconnu du catalogue.');
+        this.flashHint(localize('ui.canvas.furniture_unknown'));
         return false;
       }
       this.commitProject({ ...this.project, furniture: [...(this.project.furniture || []), item] });
@@ -2010,7 +2018,7 @@ export class HomeArchitectCanvas extends LitElement {
       return true;
     }
     if (this.hass?.states && !this.hass.states[payload.entityId]) {
-      this.flashHint(`Entité introuvable : ${payload.entityId}`);
+      this.flashHint(localize('ui.canvas.entity_missing', { id: payload.entityId }));
       return false;
     }
 
@@ -2033,7 +2041,7 @@ export class HomeArchitectCanvas extends LitElement {
       );
       this.commitProject({ ...this.project, openings: updatedOpenings });
       const name = this.hass?.states?.[payload.entityId]?.attributes?.friendly_name || payload.entityId;
-      this.flashHint(`Capteur « ${name} » lié à l'ouvrant`);
+      this.flashHint(localize('ui.canvas.sensor_bound', { name }));
       this.setSelection(selectOnly({ kind: 'opening', id: hitOpening.id }));
       return true;
     }
@@ -2839,7 +2847,7 @@ export class HomeArchitectCanvas extends LitElement {
   private renderFurniture() {
     const k = this.screenPpm;
     const selected = new Set(this.selectedElements.furnitureIds ?? []);
-    const hint = this.canEdit ? ' – Touche R pour pivoter' : '';
+    const hint = this.canEdit ? localize('ui.canvas.rotate_hint') : '';
     return (this.project.furniture || []).map(item => {
       const tmpl = findFurnitureTemplate(item.type);
       const wMeters = item.width || tmpl?.width || 1;
@@ -3007,13 +3015,13 @@ export class HomeArchitectCanvas extends LitElement {
         const parts: string[] = [];
         if (op.entityId) {
           const fn = this.hass?.states?.[op.entityId]?.attributes?.friendly_name || op.entityId;
-          parts.push(`${fn} : ${state?.open ? 'Ouvert' : 'Fermé'}`);
+          parts.push(localize('canvas.opening_state', { name: fn, state: localize(state?.open ? 'canvas.open' : 'canvas.closed') }));
         }
         if (op.coverEntityId) {
           const fn = this.hass?.states?.[op.coverEntityId]?.attributes?.friendly_name || op.coverEntityId;
           const pos = state?.cover?.position !== null && state?.cover?.position !== undefined ? ` (${state.cover.position}%)` : '';
-          const st = state?.cover?.closed ? 'Fermé' : (state?.cover?.open ? 'Ouvert' : state?.cover?.state || '');
-          parts.push(`Volet ${fn} : ${st}${pos}`);
+          const st = state?.cover?.closed ? localize('canvas.closed') : (state?.cover?.open ? localize('canvas.open') : state?.cover?.state || '');
+          parts.push(localize('canvas.cover_state', { name: fn, state: `${st}${pos}` }));
         }
         titleAttr = parts.join(' · ');
       }
@@ -3622,52 +3630,51 @@ export class HomeArchitectCanvas extends LitElement {
   private getHelpMessage(): string | null {
     if (this.isDashboardMode || !this.interactive) return null;
     if (this.pendingPlacement && this.canEdit2D) {
-      return "Touchez le plan à l'endroit voulu pour placer l'élément (Échap pour annuler).";
+      return localize('ui.canvas.help.place');
     }
     if (this.webgl3D) {
       if (this.walkthrough3D) {
-        return "Visite virtuelle : Touches ZQSD / Flèches pour vous déplacer, glisser pour regarder à 360°, Shift pour courir. Cliquez sur 🚶 pour revenir en vue aérienne.";
+        return localize('ui.canvas.help.walkthrough');
       }
-      return "Vue 3D : glisser pour pivoter, clic droit ou Maj+glisser pour déplacer, molette pour zoomer. 🚶 : Visite virtuelle, ✂️ : Couper les murs, ☀️/🌙 : Ambiance lumineuse.";
+      return localize('ui.canvas.help.view3d');
     }
     if (this.is3DMode) {
-      const prefix = this.view3d === 'fallback' ? 'Vue 3D simplifiée' : 'Vue 3D Interactive';
-      return `${prefix} : Glisser (clic gauche/droit) pour pivoter 360°, Molette pour zoomer, Shift+glisser pour déplacer. Édition en vue 2D.`;
+      return localize(this.view3d === 'fallback' ? 'ui.canvas.help.simplified3d' : 'ui.canvas.help.interactive3d');
     }
     if (this.readOnly) {
-      return 'Lecture seule : vous pouvez parcourir et sélectionner, mais pas modifier le plan.';
+      return localize('ui.canvas.help.read_only');
     }
     if (this.activeTool === 'select') {
-      return "Mode Sélection : Cliquez sur un élément pour le sélectionner (Shift pour multi-sélection, Shift+glisser pour cadre). Glissez pour déplacer, flèches pour ajuster au cm. Suppr pour effacer.";
+      return localize('ui.canvas.help.select');
     }
     if (this.activeTool === 'wall') {
       return this.drawingWallStart
-        ? "Cliquez pour terminer le mur (double-clic ou Échap pour arrêter). Alt : sans accrochage."
-        : "Cliquez pour démarrer un mur. Alt : sans accrochage.";
+        ? localize('ui.canvas.help.wall_end')
+        : localize('ui.canvas.help.wall_start');
     }
     if (this.activeTool === 'room') {
       return this.roomDraft.length >= 3
-        ? "Cliquez l'angle suivant. Double-clic, Entrée ou clic sur le 1er angle pour fermer la pièce."
-        : "Pièce libre : cliquez chaque angle de la pièce. Alt : sans accrochage.";
+        ? localize('ui.canvas.help.room_next')
+        : localize('ui.canvas.help.room_start');
     }
     if (this.activeTool === 'rect_room') {
       return this.rectStart
-        ? "Cliquez ou relâchez sur l'angle opposé de la pièce."
-        : "Pièce rectangulaire : glissez d'un angle à l'angle opposé (ou cliquez les deux angles).";
+        ? localize('ui.canvas.help.rect_end')
+        : localize('ui.canvas.help.rect_start');
     }
     if (this.activeTool === 'door') {
-      return "Survolez un mur. Espace = inverser intérieur/extérieur. F = gauche/droite.";
+      return localize('ui.canvas.help.door');
     }
     if (this.activeTool === 'window' || this.activeTool === 'french_window') {
-      return "Survolez un mur pour insérer la fenêtre.";
+      return localize('ui.canvas.help.window');
     }
     if (this.activeTool === 'calibrate') {
-      return this.calibrateStart ? "Cliquez sur la 2ème extrémité du mur mesuré." : "Tracez un segment sur un mur pour étalonner l'échelle.";
+      return this.calibrateStart ? localize('ui.canvas.help.calibrate_end') : localize('ui.canvas.help.calibrate_start');
     }
     if (this.activeTool === 'rescale') {
       return this.rescaleStart
-        ? "Tracez la ligne jusqu'au 2ème point (autre extrémité du mur ou point de référence)."
-        : "Mettre à l'échelle : Sélectionnez un mur ou cliquez sur le 1er point de mesure.";
+        ? localize('ui.canvas.help.rescale_end')
+        : localize('ui.canvas.help.rescale_start');
     }
     return null;
   }
@@ -3679,19 +3686,19 @@ export class HomeArchitectCanvas extends LitElement {
       <div
         class="canvas-hud"
         role="toolbar"
-        aria-label="Contrôles de la vue"
+        aria-label=${localize('canvas.controls')}
         style=${this.canvasHudDrag.styleString}
         @pointerdown=${this.canvasHudDrag.handlePointerDown}
         @pointermove=${this.canvasHudDrag.handlePointerMove}
         @pointerup=${this.canvasHudDrag.handlePointerUp}
         @pointercancel=${this.canvasHudDrag.handlePointerUp}
       >
-        ${renderDragHandle(this.canvasHudDrag, 'Déplacer les contrôles de la vue')}
+        ${renderDragHandle(this.canvasHudDrag, localize('canvas.controls_drag'))}
         <button
           class="hud-btn ${is3D ? 'active' : ''}"
           @click=${this.toggle3DMode}
-          title="Basculer Vue 2D / 3D Isométrique"
-          aria-label="Vue 3D"
+          title=${localize('canvas.toggle_3d')}
+          aria-label=${localize('canvas.view_3d')}
           aria-pressed=${is3D ? 'true' : 'false'}
         >
           ${is3D ? '🧊' : '📐'}
@@ -3701,8 +3708,8 @@ export class HomeArchitectCanvas extends LitElement {
           <button
             class="hud-btn ${this.cutWalls ? 'active' : ''}"
             @click=${() => { this.cutWalls = !this.cutWalls; }}
-            title="Couper les murs à mi-hauteur pour voir l'intérieur"
-            aria-label="Couper les murs à mi-hauteur"
+            title=${localize('canvas.cut_walls_title')}
+            aria-label=${localize('canvas.cut_walls')}
             aria-pressed=${this.cutWalls ? 'true' : 'false'}
           >
             ✂️
@@ -3711,8 +3718,8 @@ export class HomeArchitectCanvas extends LitElement {
           <button
             class="hud-btn ${this.walkthrough3D ? 'active' : ''}"
             @click=${() => { this.walkthrough3D = !this.walkthrough3D; }}
-            title="Visite virtuelle à la première personne (hauteur d'yeux, ZQSD / flèches)"
-            aria-label="Visite virtuelle 3D"
+            title=${localize('canvas.walkthrough_title')}
+            aria-label=${localize('canvas.walkthrough')}
             aria-pressed=${this.walkthrough3D ? 'true' : 'false'}
           >
             🚶
@@ -3730,15 +3737,15 @@ export class HomeArchitectCanvas extends LitElement {
         ` : nothing}
 
         ${is3D ? html`
-          <div class="hud-preset-group" role="group" aria-label="Préréglages de la caméra 3D">
+          <div class="hud-preset-group" role="group" aria-label=${localize('canvas.presets')}>
             <span class="hud-angle-badge" aria-hidden="true">${Math.round(this.orbitYaw)}° / ${Math.round(this.orbitPitch)}°</span>
             ${CAMERA_PRESETS.map(preset => html`
               <button
                 class="hud-preset-btn"
                 @click=${() => this.setCameraPreset(preset.camera.pitchDeg, preset.camera.yawDeg)}
-                title=${preset.title}
-                aria-label=${preset.title}
-              >${preset.label}</button>
+                title=${localize(`canvas.preset.${preset.id}_title`)}
+                aria-label=${localize(`canvas.preset.${preset.id}_title`)}
+              >${localize(`canvas.preset.${preset.id}`)}</button>
             `)}
           </div>
         ` : nothing}
@@ -3747,8 +3754,8 @@ export class HomeArchitectCanvas extends LitElement {
         <button
           class="hud-btn"
           @click=${this.rotateQuarterTurn}
-          title="Pivoter le plan d'un quart de tour à gauche (↺ 90°)"
-          aria-label="Pivoter le plan d'un quart de tour à gauche"
+          title=${localize('canvas.rotate_title')}
+          aria-label=${localize('canvas.rotate')}
         >
           ↺
         </button>
@@ -3757,16 +3764,16 @@ export class HomeArchitectCanvas extends LitElement {
         <button
           class="hud-btn"
           @click=${this.fitView}
-          title="Ajuster automatiquement à la page (zoom auto et centrage)"
-          aria-label="Ajuster le plan à l'écran"
+          title=${localize('canvas.fit_title')}
+          aria-label=${localize('canvas.fit')}
         >
           ⛶
         </button>
 
-        <button class="hud-btn" @click=${this.zoomOut} title="Zoom Arrière" aria-label="Zoom arrière">−</button>
+        <button class="hud-btn" @click=${this.zoomOut} title=${localize('canvas.zoom_out_title')} aria-label=${localize('canvas.zoom_out')}>−</button>
         <div class="hud-zoom-label">${Math.round((this.webgl3D ? this.view3dZoom : displayZoom(this.viewport.zoom, this.ppm)) * 100)}%</div>
-        <button class="hud-btn" @click=${this.zoomIn} title="Zoom Avant" aria-label="Zoom avant">+</button>
-        <button class="hud-btn" @click=${this.resetView} title="Recentrer" aria-label="Recentrer la vue">⌖</button>
+        <button class="hud-btn" @click=${this.zoomIn} title=${localize('canvas.zoom_in_title')} aria-label=${localize('canvas.zoom_in')}>+</button>
+        <button class="hud-btn" @click=${this.resetView} title=${localize('canvas.recenter_title')} aria-label=${localize('canvas.recenter')}>⌖</button>
       </div>
     `;
   }
@@ -3921,8 +3928,8 @@ export class HomeArchitectCanvas extends LitElement {
         @pointercancel=${this.compassHudDrag.handlePointerUp}
         @dblclick=${this.compassHudDrag.reset}
         @click=${this.handleCompassClick}
-        title="Orientation du Nord : ${angle}° (${card}) — Cliquer pour modifier, glisser pour déplacer"
-        aria-label="Orientation du Nord géographique (${angle}°)"
+        title=${localize('canvas.compass_title', { angle, direction: card })}
+        aria-label=${localize('canvas.compass', { angle })}
         role="button"
         tabindex="0"
       >
@@ -3992,7 +3999,7 @@ export class HomeArchitectCanvas extends LitElement {
           @pointerup=${this.helpHudDrag.handlePointerUp}
           @pointercancel=${this.helpHudDrag.handlePointerUp}
         >
-          ${renderDragHandle(this.helpHudDrag, "Déplacer le message d'aide")}
+          ${renderDragHandle(this.helpHudDrag, localize('ui.canvas.help_drag'))}
           <span>${helpMsg}</span>
         </div>
       ` : nothing}
@@ -4011,14 +4018,14 @@ export class HomeArchitectCanvas extends LitElement {
           @pointercancel=${this.coordsHudDrag.handlePointerUp}
           aria-hidden="true"
         >
-          ${renderDragHandle(this.coordsHudDrag, 'Déplacer les coordonnées')}
+          ${renderDragHandle(this.coordsHudDrag, localize('ui.canvas.coords_drag'))}
           <span class="coords-key">X:</span>
           <span class="coords-x"></span>
           <span class="coords-sep">|</span>
           <span class="coords-key">Y:</span>
           <span class="coords-y"></span>
           <span class="coords-sep">|</span>
-          <span class="coords-tool-key">Outil:</span>
+          <span class="coords-tool-key">${localize('ui.canvas.tool')}</span>
           <span class="coords-tool">${this.activeTool.toUpperCase()}</span>
         </div>
       ` : nothing}

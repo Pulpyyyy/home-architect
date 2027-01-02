@@ -4,8 +4,9 @@
  * moteur 3D reste dans son propre chunk (`chunks/view3d-*.js`, vérifié par check-bundle.mjs).
  */
 
-export const WEBGL_UNAVAILABLE = 'Vue 3D simplifiée : WebGL est indisponible sur cet appareil.';
-const VIEW3D_LOAD_FAILED = 'Vue 3D simplifiée : le moteur 3D n\'a pas pu être chargé.';
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
+
 
 let loading: Promise<void> | null = null;
 let loaded = false;
@@ -43,7 +44,7 @@ export function loadView3D(): Promise<void> {
   if (failure !== null) return Promise.reject(new Error(failure));
   if (loading) return loading;
   if (!webglAvailable()) {
-    failure = WEBGL_UNAVAILABLE;
+    failure = localize('canvas.webgl_unavailable');
     return Promise.reject(new Error(failure));
   }
   loading = import('./view3d-element').then(
@@ -53,7 +54,7 @@ export function loadView3D(): Promise<void> {
     (err: unknown) => {
       console.warn('[home-architect] Chargement de la vue 3D impossible :', err);
       loading = null;
-      throw new Error(VIEW3D_LOAD_FAILED);
+      throw new Error(localize('canvas.view3d_load_failed'));
     }
   );
   return loading;

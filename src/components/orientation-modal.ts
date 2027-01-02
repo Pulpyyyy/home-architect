@@ -388,7 +388,7 @@ export class HomeArchitectOrientationModal extends LitElement {
                 class="degree-input"
                 .value=${String(angle)}
                 @input=${this.handleNumberInput}
-                aria-label="Angle en degrés"
+                aria-label=${localize('panel.orientation.degrees_label')}
               />
             </div>
           </div>

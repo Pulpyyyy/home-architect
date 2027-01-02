@@ -956,7 +956,7 @@ export class HomeArchitectPanel extends LitElement {
       this.closeUpdateModal();
     } catch (err: any) {
       console.error('[home-architect] Failed to restart Home Assistant:', err);
-      this.showToast(err?.message || 'Erreur lors du redémarrage');
+      this.showToast(err?.message || localize('panel.update.restart_failed'));
     }
   }
 
@@ -1374,7 +1374,7 @@ export class HomeArchitectPanel extends LitElement {
     });
 
     if (newBindings && this.commitProject({ ...this.project, bindings: newBindings })) {
-      this.showToast('Calibrage radar enregistré.');
+      this.showToast(localize('panel.toast.radar_saved'));
     }
   }
 
@@ -1522,8 +1522,8 @@ export class HomeArchitectPanel extends LitElement {
     });
     this.commitProject({ ...this.project, openings: newOpenings });
     const toastMsg = role === 'cover'
-      ? (entityId ? `Volet « ${targetName} » lié à l'ouvrant` : "Volet délié de l'ouvrant")
-      : (entityId ? `Capteur « ${targetName} » lié à l'ouvrant` : "Capteur délié de l'ouvrant");
+      ? (entityId ? localize('panel.toast.cover_bound', { name: String(targetName) }) : localize('panel.toast.cover_unbound'))
+      : (entityId ? localize('panel.toast.sensor_bound', { name: String(targetName) }) : localize('panel.toast.sensor_unbound'));
     this.showToast(toastMsg);
   }
 
@@ -1616,7 +1616,7 @@ export class HomeArchitectPanel extends LitElement {
       return next;
     });
     if (walls && this.commitProject({ ...this.project, walls })) {
-      this.showToast(height ? `Hauteur de mur définie à ${formatMeters(height)}` : 'Hauteur de mur réinitialisée (plafond)');
+      this.showToast(height ? localize('panel.toast.wall_height', { height: formatMeters(height) }) : localize('panel.toast.wall_height_reset'));
     }
   }
 
@@ -1630,7 +1630,7 @@ export class HomeArchitectPanel extends LitElement {
       return next;
     });
     if (walls && this.commitProject({ ...this.project, walls })) {
-      this.showToast('Parement appliqué à tous les murs du plan');
+      this.showToast(localize('panel.toast.wall_texture_all'));
     }
   }
 
@@ -1796,7 +1796,7 @@ export class HomeArchitectPanel extends LitElement {
       return next;
     });
     if (newBindings && this.commitProject({ ...this.project, bindings: newBindings })) {
-      this.showToast(elevation ? `Altitude définie à ${formatMeters(elevation)}` : 'Altitude réinitialisée (défaut 1.20 m)');
+      this.showToast(elevation ? localize('panel.toast.elevation', { height: formatMeters(elevation) }) : localize('panel.toast.elevation_reset', { height: formatMeters(1.2) }));
     }
   }
 
@@ -2317,7 +2317,7 @@ export class HomeArchitectPanel extends LitElement {
         ${this.renderMenuItem({ icon: '📄', label: localize('panel.menu.file.new'), disabled: this.readOnly, run: () => this.openNewPlanModal() })}
         ${this.renderMenuItem({ icon: '📂', label: localize('panel.menu.file.open'), run: () => this.openLoadModal() })}
         ${this.renderMenuItem({ icon: '💾', label: localize('panel.menu.file.save'), disabled: this.readOnly || !ready, run: () => this.openSaveModal() })}
-        ${this.renderMenuItem({ icon: '📑', label: 'Dupliquer vers un autre étage...', disabled: this.readOnly || !ready, run: () => this.openDuplicateModal() })}
+        ${this.renderMenuItem({ icon: '📑', label: localize('panel.menu.file.duplicate'), disabled: this.readOnly || !ready, run: () => this.openDuplicateModal() })}
         ${dirtyCount > 1 || (dirtyCount === 1 && !activeDirty) ? this.renderMenuItem({
           icon: '🗂️',
           label: localize('panel.menu.file.save_all', { count: formatNumber(dirtyCount) }),
@@ -2433,7 +2433,7 @@ export class HomeArchitectPanel extends LitElement {
         @pointercancel=${this.selectionHudDrag.handlePointerUp}
       >
         <div class="selection-hud-main">
-          ${renderDragHandle(this.selectionHudDrag, 'Déplacer la barre de sélection')}
+          ${renderDragHandle(this.selectionHudDrag, localize('panel.hud.drag'))}
           <span class="selection-info">
             <span aria-hidden="true">🎯</span>
             <span>${this.getSelectedSummary(selection)}</span>
@@ -2450,8 +2450,8 @@ export class HomeArchitectPanel extends LitElement {
               >
                 <span aria-hidden="true">✏️</span> ${localize('panel.hud.edit_room')}
               </button>
-              <label class="hud-color" title="Revêtement / Texture du sol (2D &amp; 3D)">
-                <span class="hud-label">Sol</span>
+              <label class="hud-color" title=${localize('panel.hud.floor_title')}>
+                <span class="hud-label">${localize('panel.hud.floor')}</span>
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
@@ -2472,8 +2472,8 @@ export class HomeArchitectPanel extends LitElement {
               ${option(this.currentThickness === 0.10, localize('panel.hud.thin', { size: formatCentimeters(0.10) }), localize('panel.thickness.partition', { size: formatCentimeters(0.10) }), () => this.updateSelectedWallsThickness(0.10))}
               ${option(this.currentThickness === 0.20, localize('panel.hud.medium', { size: formatCentimeters(0.20) }), localize('panel.hud.medium_title', { size: formatCentimeters(0.20) }), () => this.updateSelectedWallsThickness(0.20))}
               ${option(this.currentThickness === 0.30, localize('panel.hud.thick', { size: formatCentimeters(0.30) }), localize('panel.thickness.load_bearing', { size: formatCentimeters(0.30) }), () => this.updateSelectedWallsThickness(0.30))}
-              <label class="hud-color" title="Hauteur du mur (2.50 m plafond, 1.20 m mi-hauteur / escalier, 1.00 m muret)">
-                <span class="hud-label">Hauteur</span>
+              <label class="hud-color" title=${localize('panel.hud.wall_height_title', { ceiling: formatMeters(2.5), half: formatMeters(1.2), low: formatMeters(1) })}>
+                <span class="hud-label">${localize('panel.hud.wall_height')}</span>
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
@@ -2483,15 +2483,15 @@ export class HomeArchitectPanel extends LitElement {
                     this.updateSelectedWallsHeight(v === 'default' ? undefined : parseFloat(v));
                   }}
                 >
-                  <option value="default" ?selected=${selectedWall?.height === undefined}>Plafond (${formatMeters(effectiveCeilingHeight(this.project))})</option>
-                  <option value="1.20" ?selected=${selectedWall?.height === 1.20}>1.20 m (Mi-hauteur / Escalier)</option>
-                  <option value="1.00" ?selected=${selectedWall?.height === 1.00}>1.00 m (Muret)</option>
-                  <option value="0.50" ?selected=${selectedWall?.height === 0.50}>0.50 m (Garde-corps bas)</option>
-                  <option value="1.80" ?selected=${selectedWall?.height === 1.80}>1.80 m (Séparation)</option>
+                  <option value="default" ?selected=${selectedWall?.height === undefined}>${localize('panel.hud.height_ceiling', { size: formatMeters(effectiveCeilingHeight(this.project)) })}</option>
+                  <option value="1.20" ?selected=${selectedWall?.height === 1.20}>${localize('panel.hud.height_half', { size: formatMeters(1.20) })}</option>
+                  <option value="1.00" ?selected=${selectedWall?.height === 1.00}>${localize('panel.hud.height_low', { size: formatMeters(1.00) })}</option>
+                  <option value="0.50" ?selected=${selectedWall?.height === 0.50}>${localize('panel.hud.height_guard', { size: formatMeters(0.50) })}</option>
+                  <option value="1.80" ?selected=${selectedWall?.height === 1.80}>${localize('panel.hud.height_divider', { size: formatMeters(1.80) })}</option>
                 </select>
               </label>
-              <label class="hud-color" title="Revêtement / Texture des murs sélectionnés (2D &amp; 3D)">
-                <span class="hud-label">Parement</span>
+              <label class="hud-color" title=${localize('panel.hud.wall_texture_title')}>
+                <span class="hud-label">${localize('panel.hud.wall_texture')}</span>
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
@@ -2507,10 +2507,10 @@ export class HomeArchitectPanel extends LitElement {
                 type="button"
                 class="hud-opt-btn"
                 style="padding: 2px 6px; font-size: 11px;"
-                title="Appliquer ce parement à tous les murs du plan"
+                title=${localize('panel.hud.wall_texture_all_title')}
                 @click=${() => this.applyWallTextureToAll(selectedWall?.texture ?? 'paint')}
               >
-                <span>Tout l'étage</span>
+                <span>${localize('panel.hud.wall_texture_all')}</span>
               </button>
             </div>
           ` : nothing}
@@ -2657,8 +2657,8 @@ export class HomeArchitectPanel extends LitElement {
                   <span aria-hidden="true">↺</span>
                 </button>
               ` : nothing}
-              <label class="hud-color" title="Matériau / Texture du mobilier (2D &amp; 3D)">
-                <span class="hud-label">Matériau</span>
+              <label class="hud-color" title=${localize('panel.hud.material_title')}>
+                <span class="hud-label">${localize('panel.hud.material')}</span>
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
@@ -2687,8 +2687,8 @@ export class HomeArchitectPanel extends LitElement {
                 <span aria-hidden="true">${this.isIconPickerOpen ? '▴' : '▾'}</span>
               </button>
 
-              <label class="hud-color" title="Altitude / Hauteur au-dessus du sol en 3D">
-                <span class="hud-label">Altitude</span>
+              <label class="hud-color" title=${localize('panel.hud.elevation_title')}>
+                <span class="hud-label">${localize('panel.hud.elevation')}</span>
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
@@ -2699,12 +2699,12 @@ export class HomeArchitectPanel extends LitElement {
                     this.updateSelectedBindingElevation(elev);
                   }}
                 >
-                  <option value="default" ?selected=${selectedBinding.elevation === undefined}>Auto (1.20 m)</option>
-                  <option value="0.30" ?selected=${selectedBinding.elevation === 0.30}>0.30 m (Prise basse / multiprise)</option>
-                  <option value="0.90" ?selected=${selectedBinding.elevation === 0.90}>0.90 m (Plan de travail)</option>
-                  <option value="1.10" ?selected=${selectedBinding.elevation === 1.10}>1.10 m (Interrupteur)</option>
-                  <option value="1.60" ?selected=${selectedBinding.elevation === 1.60}>1.60 m (Applique / Yeux)</option>
-                  <option value="2.40" ?selected=${selectedBinding.elevation === 2.40}>2.40 m (Plafond / Suspension)</option>
+                  <option value="default" ?selected=${selectedBinding.elevation === undefined}>${localize('panel.hud.elevation_auto', { size: formatMeters(1.2) })}</option>
+                  <option value="0.30" ?selected=${selectedBinding.elevation === 0.30}>${localize('panel.hud.elevation_socket', { size: formatMeters(0.30) })}</option>
+                  <option value="0.90" ?selected=${selectedBinding.elevation === 0.90}>${localize('panel.hud.elevation_worktop', { size: formatMeters(0.90) })}</option>
+                  <option value="1.10" ?selected=${selectedBinding.elevation === 1.10}>${localize('panel.hud.elevation_switch', { size: formatMeters(1.10) })}</option>
+                  <option value="1.60" ?selected=${selectedBinding.elevation === 1.60}>${localize('panel.hud.elevation_sconce', { size: formatMeters(1.60) })}</option>
+                  <option value="2.40" ?selected=${selectedBinding.elevation === 2.40}>${localize('panel.hud.elevation_ceiling', { size: formatMeters(2.40) })}</option>
                 </select>
               </label>
 

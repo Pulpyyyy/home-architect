@@ -11,7 +11,8 @@ import {
 import { MaterialSet, readPalette } from '../../src/view3d/materials';
 import { buildSceneObjects, disposeObject, pickRefOf, poseLeaf } from '../../src/view3d/scene-objects';
 import { HomeArchitect3DView } from '../../src/view3d/view3d-element';
-import { WEBGL_UNAVAILABLE } from '../../src/view3d/loader';
+import { localize } from '../../src/i18n';
+import '../../src/i18n/locales/ui'; // aide du canevas, chargée par le studio
 import { HomeArchitectCanvas } from '../../src/components/canvas-view';
 
 // Références à l'exécution : les imports définissent <home-architect-3d-view> et <home-architect-canvas>.
@@ -673,7 +674,7 @@ describe('view3d / intégration au canevas', () => {
     expect((el as unknown as { view3d: string }).view3d).toBe('fallback');
     expect(el.shadowRoot!.querySelector('home-architect-3d-view')).toBeNull();
     expect(el.shadowRoot!.querySelector('.camera-3d')).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('.canvas-hint')!.textContent).toBe(WEBGL_UNAVAILABLE);
+    expect(el.shadowRoot!.querySelector('.canvas-hint')!.textContent).toBe(localize('canvas.webgl_unavailable'));
     expect(el.shadowRoot!.querySelector('.help-hud')!.textContent).toContain('Vue 3D simplifiée');
   });
 

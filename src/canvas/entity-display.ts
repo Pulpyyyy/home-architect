@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { EntityBinding, Opening, Room } from '../core/types';
 import { bindingDisplayName, entityDomain } from '../core/project-model';
 import { collectRadarEntityIds } from '../core/radar';
@@ -50,7 +52,6 @@ export interface EntityView {
   badge: string | null;
 }
 
-export const MISSING_ENTITY_TEXT = 'Entité introuvable';
 const PENDING_TEXT = '…';
 const ORPHAN_ICON = '⚠️';
 const DEFAULT_ICON = '⚡';
@@ -488,7 +489,7 @@ function domainState(domain: string, st: HassEntityState, entityId: string, hass
     case 'scene':
     case 'button':
     case 'input_button':
-      return { text: 'Prêt', status: 'info' };
+      return { text: localize('canvas.entity_ready'), status: 'info' };
     case 'vacuum':
       if (st.state === 'cleaning') return { text: 'Nettoyage', status: 'on' };
       if (st.state === 'docked') return { text: 'À la base', status: 'off' };
@@ -523,7 +524,7 @@ export function describeEntity(binding: EntityBinding, hass: HassDisplayContext 
   };
   if (!hass?.states) return view;
   if (!st) {
-    return { ...view, stateText: MISSING_ENTITY_TEXT, status: 'missing', orphan: true, icon: binding.icon || ORPHAN_ICON };
+    return { ...view, stateText: localize('canvas.entity_missing'), status: 'missing', orphan: true, icon: binding.icon || ORPHAN_ICON };
   }
   // Scène ou bouton jamais déclenché : 'unknown' est leur état normal (« Prêt »), pas une panne.
   if (st.state === 'unavailable' || (st.state === 'unknown' && !TIMESTAMP_STATE_DOMAINS.has(domain))) {

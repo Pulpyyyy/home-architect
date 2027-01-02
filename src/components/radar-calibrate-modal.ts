@@ -3,7 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { EntityBinding, Point, RadarConfig, RadarTargetConfig, Room } from '../core/types';
 import { defineElement } from '../core/define';
 import { getEventTarget } from '../core/keyboard';
-import { LocalizeController } from '../i18n';
+import { LocalizeController, localize } from '../i18n';
 import '../i18n/locales/panel';
 import { applyColorScheme, uiThemeStyles } from '../styles/theme.styles';
 import { DialogFocusController, geometryModalStyles } from './room-modal';
@@ -27,13 +27,6 @@ export interface RadarCalibrationModalResult {
 const SVG_VIEW_W = 520;
 const SVG_VIEW_H = 380;
 const SVG_PAD_PX = 32;
-
-const CORNER_GUIDE_LABELS = [
-  'le 1er angle de la pièce (ex. supérieur gauche)',
-  'le 2e angle de la pièce (ex. supérieur droit)',
-  'le 3e angle de la pièce (ex. inférieur droit)',
-  'le 4e angle de la pièce (ex. inférieur gauche)',
-];
 
 export class HomeArchitectRadarModal extends LitElement {
   static styles = [
@@ -481,7 +474,7 @@ export class HomeArchitectRadarModal extends LitElement {
   /** Valide le coin actuel avec la coordonnée mesurée de la Cible 1. */
   private recordCurrentCorner() {
     this.pollLiveTarget();
-    const cornerLabel = `Coin ${this.currentStep}`;
+    const cornerLabel = localize('panel.radar.corner', { index: this.currentStep });
     const cornerId = `corner_${Date.now()}_${this.currentStep}`;
 
     const radarMm: Point = this.isLiveTargetDetected && this.lastDistanceMm > 0
@@ -549,7 +542,7 @@ export class HomeArchitectRadarModal extends LitElement {
     const targets = [...this.config.targets];
     if (!targets[targetIdx]) {
       targets[targetIdx] = {
-        label: `Cible ${targetIdx + 1}`,
+        label: localize('canvas.radar.target', { index: targetIdx + 1 }),
         xEntityId: '',
         yEntityId: '',
         color: DEFAULT_TARGET_COLORS[targetIdx % DEFAULT_TARGET_COLORS.length],
@@ -686,8 +679,10 @@ export class HomeArchitectRadarModal extends LitElement {
       : null;
     const liveTargetSvgPos = liveTargetPlanPos ? toSvg(liveTargetPlanPos) : null;
 
-    const guideCornerText =
-      CORNER_GUIDE_LABELS[this.currentStep - 1] || `le ${this.currentStep}e angle de la pièce`;
+    const guideCornerText = localize(
+      this.currentStep <= 4 ? `panel.radar.guide_${this.currentStep}` : 'panel.radar.guide_other',
+      { index: this.currentStep }
+    );
 
     return html`
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="radar-dialog-title" tabindex="-1">
@@ -695,13 +690,13 @@ export class HomeArchitectRadarModal extends LitElement {
           <div class="modal-title-group">
             <span style="font-size: 22px;" aria-hidden="true">🎯</span>
             <div>
-              <h3 class="modal-title" id="radar-dialog-title">Calibrage Spatial du Radar</h3>
+              <h3 class="modal-title" id="radar-dialog-title">${localize('panel.radar.title')}</h3>
               <p style="font-size: 12px; margin: 2px 0 0; color: var(--arch-ui-text-muted);">
-                ${this.binding.customName || this.binding.entityId} · ${this.room?.name || 'Pièce non assignée'}
+                ${this.binding.customName || this.binding.entityId} · ${this.room?.name || localize('panel.radar.no_room')}
               </p>
             </div>
           </div>
-          <button type="button" class="btn-close" @click=${this.close} aria-label="Fermer">✕</button>
+          <button type="button" class="btn-close" @click=${this.close} aria-label=${localize('panel.common.close')}>✕</button>
         </div>
 
         <div class="radar-dialog-grid">
@@ -713,21 +708,21 @@ export class HomeArchitectRadarModal extends LitElement {
                   <span class="wizard-step-badge" aria-hidden="true">🚶</span>
                   <div style="flex: 1;">
                     <h4 class="wizard-step-title">
-                      Étape ${this.currentStep} : Allez dans ${guideCornerText} et validez
+                      ${localize('panel.radar.step', { index: this.currentStep, corner: guideCornerText })}
                     </h4>
                     <p class="wizard-step-instruction">
                       ${this.capturedCorners.length >= 2
-                        ? 'Attendez que la Cible 1 se stabilise puis validez ce coin, ou cliquez sur « Fin » si tous les angles ont été relevés.'
-                        : 'Placez-vous physiquement dans l’angle, attendez que la Cible 1 se stabilise, puis cliquez sur Valider.'}
+                        ? localize('panel.radar.step_more')
+                        : localize('panel.radar.step_first')}
                     </p>
                   </div>
                   <div class="wizard-actions">
                     <button type="button" class="btn-primary" @click=${this.recordCurrentCorner} style="padding: 8px 14px; font-size: 13px;">
-                      📍 Valider Coin ${this.currentStep}
+                      📍 ${localize('panel.radar.confirm_corner', { index: this.currentStep })}
                     </button>
                     ${this.capturedCorners.length >= 2 ? html`
                       <button type="button" class="btn-ghost" @click=${this.finishWizardSteps} style="padding: 8px 12px;">
-                        ✓ Fin
+                        ✓ ${localize('panel.radar.done')}
                       </button>
                     ` : null}
                   </div>
@@ -737,15 +732,15 @@ export class HomeArchitectRadarModal extends LitElement {
                   <span class="wizard-step-badge" aria-hidden="true">✅</span>
                   <div style="flex: 1;">
                     <h4 class="wizard-step-title">
-                      ${this.config.calibrationPoints.length} coins positionnés sur le plan
+                      ${localize('panel.radar.placed', { count: this.config.calibrationPoints.length })}
                     </h4>
                     <p class="wizard-step-instruction">
-                      Ajustez les poignées orange aux angles de la pièce si nécessaire, ou ajoutez un coin supplémentaire (pièce en L).
+                      ${localize('panel.radar.placed_hint')}
                     </p>
                   </div>
                   <div class="wizard-actions">
                     <button type="button" class="btn-ghost" @click=${this.resumeWizardSteps}>
-                      ➕ Ajouter un coin
+                      ➕ ${localize('panel.radar.add_corner')}
                     </button>
                   </div>
                 </div>
@@ -755,10 +750,10 @@ export class HomeArchitectRadarModal extends LitElement {
               <div class="live-hud">
                 <div class="live-target-status">
                   <span class="status-dot ${this.isLiveTargetDetected ? 'active' : ''}"></span>
-                  <span>${this.isLiveTargetDetected ? 'Cible 1 Détectée' : 'En attente de détection...'}</span>
+                  <span>${this.isLiveTargetDetected ? localize('panel.radar.detected') : localize('panel.radar.waiting')}</span>
                 </div>
                 <div>
-                  Distance : <strong>${(this.lastDistanceMm / 1000).toFixed(2)} m</strong>
+                  ${localize('panel.radar.distance')} <strong>${(this.lastDistanceMm / 1000).toFixed(2)} m</strong>
                   (X: ${this.lastCapturedRadarMm.x} mm, Y: ${this.lastCapturedRadarMm.y} mm)
                 </div>
               </div>
@@ -824,10 +819,10 @@ export class HomeArchitectRadarModal extends LitElement {
 
           <!-- Colonne Droite : Paramètres, Coins et Entités X/Y -->
           <div class="settings-sidebar">
-            <h4 class="form-section-title">Orientation & Pose</h4>
+            <h4 class="form-section-title">${localize('panel.radar.pose')}</h4>
 
             <div class="form-field">
-              <label>Orientation du Radar : ${Math.round(this.config.orientationDeg)}°</label>
+              <label>${localize('panel.radar.orientation', { angle: Math.round(this.config.orientationDeg) })}</label>
               <div class="form-row">
                 <input
                   type="range"
@@ -855,7 +850,7 @@ export class HomeArchitectRadarModal extends LitElement {
             </div>
 
             <div class="form-field">
-              <label>Hauteur de pose : ${this.config.heightMeters.toFixed(2)} m</label>
+              <label>${localize('panel.radar.height', { height: this.config.heightMeters.toFixed(2) })}</label>
               <input
                 type="number"
                 class="form-input"
@@ -878,7 +873,7 @@ export class HomeArchitectRadarModal extends LitElement {
                     this.config = { ...this.config, showCone: (e.target as HTMLInputElement).checked };
                   }}
                 />
-                Afficher le cône (120°)
+                ${localize('panel.radar.show_cone')}
               </label>
 
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
@@ -889,10 +884,10 @@ export class HomeArchitectRadarModal extends LitElement {
                     this.config = { ...this.config, invertX: (e.target as HTMLInputElement).checked };
                   }}
                 />
-                Inverser Gauche/Droite
+                ${localize('panel.radar.invert')}
               </label>
 
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;" title="Filtre exponentiel adaptatif réduisant le sautillement mmWave des cibles immobiles">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;" title=${localize('panel.radar.smoothing_title')}>
                 <input
                   type="checkbox"
                   ?checked=${this.config.smoothing !== false}
@@ -900,16 +895,16 @@ export class HomeArchitectRadarModal extends LitElement {
                     this.config = { ...this.config, smoothing: (e.target as HTMLInputElement).checked };
                   }}
                 />
-                Lissage anti-bruit (EMA)
+                ${localize('panel.radar.smoothing')}
               </label>
             </div>
 
             <hr style="border: 0; border-top: 1px solid var(--arch-ui-border); margin: 4px 0;" />
 
             <div style="display: flex; align-items: center; justify-content: space-between;">
-              <h4 class="form-section-title" style="margin: 0;">Coins Enregistrés (${this.config.calibrationPoints.length})</h4>
+              <h4 class="form-section-title" style="margin: 0;">${localize('panel.radar.corners', { count: this.config.calibrationPoints.length })}</h4>
               ${this.room?.polygon && this.config.calibrationPoints.length > 0 ? html`
-                <button type="button" class="btn-ghost" @click=${this.autoSnapAllCorners} title="Recaler automatiquement les coins sur les sommets de la pièce">
+                <button type="button" class="btn-ghost" @click=${this.autoSnapAllCorners} title=${localize('panel.radar.snap_title')}>
                   ⚡ Auto-Snap
                 </button>
               ` : null}
@@ -918,17 +913,17 @@ export class HomeArchitectRadarModal extends LitElement {
             <div class="corner-chips-list">
               ${this.config.calibrationPoints.length === 0 ? html`
                 <div style="font-size: 12px; color: var(--arch-ui-text-muted); font-style: italic; padding: 6px 0;">
-                  Aucun coin enregistré. Suivez l'assistant ci-contre pour calibrer la pièce.
+                  ${localize('panel.radar.no_corner')}
                 </div>
               ` : this.config.calibrationPoints.map((cp, idx) => html`
                 <div class="corner-chip">
                   <div>
                     <strong>${cp.label}</strong>
                     <div class="corner-chip-coords">
-                      Plan: (${cp.planMeters.x.toFixed(2)}m, ${cp.planMeters.y.toFixed(2)}m)
+                      ${localize('panel.radar.plan_position', { x: cp.planMeters.x.toFixed(2), y: cp.planMeters.y.toFixed(2) })}
                     </div>
                   </div>
-                  <button type="button" class="btn-chip-delete" @click=${() => this.deleteCorner(idx)} title="Supprimer ce coin">
+                  <button type="button" class="btn-chip-delete" @click=${() => this.deleteCorner(idx)} title=${localize('panel.radar.delete_corner')}>
                     ✕
                   </button>
                 </div>
@@ -937,16 +932,16 @@ export class HomeArchitectRadarModal extends LitElement {
 
             ${this.config.affineMatrix ? html`
               <div style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.4); border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #4ade80;">
-                ✓ Matrice affine active (${this.config.calibrationPoints.length} points)
+                ✓ ${localize('panel.radar.matrix', { count: this.config.calibrationPoints.length })}
               </div>
             ` : null}
 
             <!-- Synchronisation bidirectionnelle des Zones LD2450 (ESPHome) -->
             <details class="entity-mapping-details">
-              <summary>📡 Zones Matérielles LD2450 (ESPHome)</summary>
+              <summary>📡 ${localize('panel.radar.zones')}</summary>
               <div class="entity-mapping-grid">
                 <p style="font-size: 11px; margin: 0; color: var(--arch-ui-text-muted); line-height: 1.35;">
-                  Calcule l'emprise en millimètres de la pièce (ou des coins calibrés) dans le repère du radar et l'envoie aux entités <code>number.*_zone_N_x1/y1/x2/y2</code>.
+                  ${localize('panel.radar.zones_hint')} <code>number.*_zone_N_x1/y1/x2/y2</code>.
                 </p>
                 <div class="form-row">
                   ${([1, 2, 3] as const).map(zIdx => html`
@@ -956,7 +951,7 @@ export class HomeArchitectRadarModal extends LitElement {
                       style="flex: 1; padding: 6px 8px; font-size: 11px;"
                       @click=${() => void this.syncZoneToEsphome(zIdx)}
                     >
-                      📡 Zone ${zIdx}
+                      📡 ${localize('panel.radar.zone', { index: zIdx })}
                     </button>
                   `)}
                 </div>
@@ -968,7 +963,7 @@ export class HomeArchitectRadarModal extends LitElement {
 
             <!-- Sélection Auto / Manuelle des entités X/Y des cibles -->
             <details class="entity-mapping-details">
-              <summary>Capteurs Cibles X/Y & Seuil (Auto / Manuel)</summary>
+              <summary>${localize('panel.radar.sensors')}</summary>
               <div class="entity-mapping-grid">
                 <datalist id="radar-sensor-options">
                   ${Object.keys(this.hass?.states || {})
@@ -987,7 +982,7 @@ export class HomeArchitectRadarModal extends LitElement {
                   const t = this.config.targets[idx] || { index: (idx + 1) as 1 | 2 | 3, xEntityId: '', yEntityId: '' };
                   return html`
                     <div class="form-field">
-                      <label>Cible ${idx + 1} (X / Y)</label>
+                      <label>${localize('canvas.radar.target', { index: idx + 1 })} (X / Y)</label>
                       <input
                         type="text"
                         class="form-input"
@@ -1009,7 +1004,7 @@ export class HomeArchitectRadarModal extends LitElement {
                 })}
 
                 <div class="form-field" style="grid-column: 1 / -1;">
-                  <label>Seuil de distinction Humain / Animal</label>
+                  <label>${localize('panel.radar.threshold')}</label>
                   <input
                     type="text"
                     class="form-input"
@@ -1026,12 +1021,12 @@ export class HomeArchitectRadarModal extends LitElement {
 
         <div class="modal-footer">
           <button type="button" class="btn-ghost" @click=${this.resetCalibration} ?disabled=${this.config.calibrationPoints.length === 0}>
-            ↺ Réinitialiser les coins
+            ↺ ${localize('panel.radar.reset')}
           </button>
           <div class="footer-actions">
-            <button type="button" class="btn-dialog-cancel" @click=${this.close}>Annuler</button>
+            <button type="button" class="btn-dialog-cancel" @click=${this.close}>${localize('panel.common.cancel')}</button>
             <button type="button" class="btn-primary" @click=${this.apply}>
-              💾 Enregistrer le calibrage
+              💾 ${localize('panel.radar.save')}
             </button>
           </div>
         </div>
@@ -1049,7 +1044,7 @@ export class HomeArchitectRadarModal extends LitElement {
           ? this.room.polygon
           : [];
     if (sourcePoints.length < 2) {
-      this.zoneSyncFeedback = 'Calibrez au moins 2 coins ou assignez une pièce au radar.';
+      this.zoneSyncFeedback = localize('panel.radar.zone_needs_corners');
       return;
     }
 
@@ -1067,7 +1062,7 @@ export class HomeArchitectRadarModal extends LitElement {
     const zEntities = discovered.find(z => z.index === zoneIndex);
     const zoneObj = {
       index: zoneIndex,
-      name: `Zone ${zoneIndex}`,
+      name: localize('panel.radar.zone', { index: zoneIndex }),
       enabled: true,
       p1: { x: minX, y: minY },
       p2: { x: maxX, y: maxY },
@@ -1078,6 +1073,7 @@ export class HomeArchitectRadarModal extends LitElement {
     };
 
     const bounds = computeRadarZoneBoundsMm(zoneObj, this.binding.position, this.config);
+    const boundsText = `X[${bounds.x1}..${bounds.x2}] Y[${bounds.y1}..${bounds.y2}] mm`;
     const existingZones = (this.config.zones ?? []).filter(z => z.index !== zoneIndex);
     this.config = {
       ...this.config,
@@ -1099,10 +1095,10 @@ export class HomeArchitectRadarModal extends LitElement {
         }
       }
       this.zoneSyncFeedback = sent > 0
-        ? `✓ Zone ${zoneIndex} envoyée à ESPHome : X[${bounds.x1}..${bounds.x2}] Y[${bounds.y1}..${bounds.y2}] mm`
-        : `Zone ${zoneIndex} calculée : X[${bounds.x1}..${bounds.x2}] Y[${bounds.y1}..${bounds.y2}] mm`;
+        ? localize('panel.radar.zone_sent', { index: zoneIndex, bounds: boundsText })
+        : localize('panel.radar.zone_computed', { index: zoneIndex, bounds: boundsText });
     } else {
-      this.zoneSyncFeedback = `Zone ${zoneIndex} enregistrée : X[${bounds.x1}..${bounds.x2}] Y[${bounds.y1}..${bounds.y2}] mm`;
+      this.zoneSyncFeedback = localize('panel.radar.zone_saved', { index: zoneIndex, bounds: boundsText });
     }
   }
 }

@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { TemplateResult, html } from 'lit';
 
 export interface Position {
@@ -293,7 +295,7 @@ export class DraggableHudController {
  */
 export function renderDragHandle(
   controller: DraggableHudController,
-  label = 'Déplacer la barre'
+  label: string
 ): TemplateResult {
   return html`
     <button
@@ -305,7 +307,7 @@ export function renderDragHandle(
       @pointercancel=${controller.handlePointerUp}
       @dblclick=${controller.reset}
       @keydown=${controller.handleKeyDown}
-      title="${label} (cliquer-glisser, double-clic pour réinitialiser)"
+      title=${localize('canvas.drag_title', { label })}
       aria-label="${label}"
     >
       <span class="grip-dots" aria-hidden="true">⋮⋮</span>

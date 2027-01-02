@@ -1303,7 +1303,7 @@ export class HomeArchitectEntityDrawer extends LitElement {
           importedCount++;
         }
       } catch (err) {
-        lastError = err instanceof Error ? err.message : 'Erreur import';
+        lastError = err instanceof Error ? err.message : localize('ui.drawer.import_failed');
       }
     }
 

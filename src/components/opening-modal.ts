@@ -446,7 +446,7 @@ export class HomeArchitectOpeningModal extends LitElement {
                 @click=${() => { this.activeSlot = 'opening'; this.searchQuery = ''; }}
               >
                 <span>${localize('panel.opening_modal.slot_opening')}</span>
-                ${contactBound ? html`<span class="slot-badge-check">✓ lié</span>` : nothing}
+                ${contactBound ? html`<span class="slot-badge-check">✓ ${localize('panel.opening_modal.linked')}</span>` : nothing}
               </button>
               <button
                 type="button"
@@ -456,7 +456,7 @@ export class HomeArchitectOpeningModal extends LitElement {
                 @click=${() => { this.activeSlot = 'cover'; this.searchQuery = ''; }}
               >
                 <span>${localize('panel.opening_modal.slot_cover')}</span>
-                ${coverBound ? html`<span class="slot-badge-check">✓ lié</span>` : nothing}
+                ${coverBound ? html`<span class="slot-badge-check">✓ ${localize('panel.opening_modal.linked')}</span>` : nothing}
               </button>
             </div>
 

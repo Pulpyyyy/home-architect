@@ -1,3 +1,5 @@
+import { getLanguage, localize } from '../i18n';
+import '../i18n/locales/view3d';
 import { EntityBinding, FurnitureItem, HomeArchitectProject, Opening, OpeningType, Point, Room, Wall } from '../core/types';
 import { PolygonUtils } from '../core/polygon';
 import { computeWallPolygons } from '../core/svg-exporter';
@@ -615,20 +617,22 @@ export function markerModels(bindings: readonly EntityBinding[]): MarkerModel[] 
     .map(b => ({ bindingId: b.id, entityId: b.entityId, position: b.position, elevation: b.elevation }));
 }
 
-function plural(n: number, singular: string, pluralForm: string): string {
-  return `${n} ${n > 1 ? pluralForm : singular}`;
+/** « 1 mur », « 3 murs » : clé `_one` ou `_other` selon la langue (en français, 0 est au singulier). */
+function counted(what: string, count: number): string {
+  const one = count === 1 || (count === 0 && getLanguage() === 'fr');
+  return localize(`view3d.summary.${what}_${one ? 'one' : 'other'}`, { count });
 }
 
 /** Description du plan pour les lecteurs d'écran (canevas 3D en role="img"). */
 export function sceneSummary(project: HomeArchitectProject, readOnly: boolean): string {
-  const parts = [
-    plural(validRooms(project.rooms).length, 'pièce', 'pièces'),
-    plural(project.walls.length, 'mur', 'murs'),
-    plural(project.openings.length, 'ouverture', 'ouvertures'),
-    plural((project.furniture ?? []).length, 'meuble', 'meubles'),
-    plural(project.bindings.length, 'équipement', 'équipements')
-  ];
-  return `Vue 3D${readOnly ? ' (lecture seule)' : ''} du plan « ${project.name} » : ${parts.join(', ')}`;
+  const content = [
+    counted('rooms', validRooms(project.rooms).length),
+    counted('walls', project.walls.length),
+    counted('openings', project.openings.length),
+    counted('furniture', (project.furniture ?? []).length),
+    counted('bindings', project.bindings.length)
+  ].join(', ');
+  return localize(readOnly ? 'view3d.summary.read_only' : 'view3d.summary.title', { name: project.name, content });
 }
 
 // ------------------------------------------------------------------

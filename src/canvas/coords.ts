@@ -1,3 +1,5 @@
+import { localize } from '../i18n';
+import '../i18n/locales/canvas';
 import { Point, ViewportTransform } from '../core/types';
 
 /**
@@ -254,15 +256,11 @@ export function fitViewport(
   };
 }
 
-/** Libellé cardinal (Nord, Nord-Est, etc.) d'un angle en degrés. */
+/** Libellé cardinal (Nord, Nord-Est, etc.) d'un angle en degrés, dans la langue courante. */
 export function cardinalLabel(angleDeg: number): string {
   const norm = ((Math.round(angleDeg) % 360) + 360) % 360;
-  if (norm >= 338 || norm < 23) return 'Nord';
-  if (norm < 68) return 'Nord-Est';
-  if (norm < 113) return 'Est';
-  if (norm < 158) return 'Sud-Est';
-  if (norm < 203) return 'Sud';
-  if (norm < 248) return 'Sud-Ouest';
-  if (norm < 293) return 'Ouest';
-  return 'Nord-Ouest';
+  const directions = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+  const limits = [23, 68, 113, 158, 203, 248, 293, 338];
+  const index = limits.findIndex(limit => norm < limit);
+  return localize(`canvas.cardinal.${directions[index < 0 ? 0 : index]}`);
 }

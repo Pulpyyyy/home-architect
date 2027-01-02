@@ -25,6 +25,8 @@ import {
 } from './scene-builder';
 import { BuiltScene, buildSceneObjects, disposeObject, pickRefOf, poseLeaf } from './scene-objects';
 import { disposeFloorTextures } from './textures';
+import { LANGUAGE_CHANGED_KEY, LocalizeController, localize } from '../i18n';
+import '../i18n/locales/view3d';
 import { DraggableHudController, renderDragHandle } from '../components/draggable-hud';
 import { isEditableTarget, hasPrimaryModifier } from '../core/keyboard';
 
@@ -92,7 +94,6 @@ const LAMP_INTENSITY = 14;
 const MAX_PIXEL_RATIO = 2;
 const SHADOW_MAP_SIZE = 2048;
 const WHEEL_HINT = 'Ctrl (⌘ sur Mac) + molette pour zoomer';
-const RENDERER_ERROR = 'Vue 3D indisponible sur cet appareil (WebGL).';
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -469,6 +470,9 @@ export class HomeArchitect3DView extends LitElement {
    */
   public intro: View3DIntro | null = null;
 
+  /** Nouveau rendu au changement de langue (clé LANGUAGE_CHANGED_KEY). */
+  private readonly i18n = new LocalizeController(this);
+
   /** Contrôleur de déplacement du bandeau de visite virtuelle. */
   private walkthroughHudDrag: DraggableHudController = new DraggableHudController(
     () => this.renderRoot.querySelector<HTMLElement>('.walkthrough-hud'),
@@ -604,7 +608,7 @@ export class HomeArchitect3DView extends LitElement {
     if (rebuilt || changed.has('project')) {
       t.markers.sync(this.markerModelsOf(this.project.bindings));
       t.renderer.domElement.setAttribute('aria-label', sceneSummary(this.project, this.readOnly));
-    } else if (changed.has('readOnly')) {
+    } else if (changed.has('readOnly') || (changed as Map<PropertyKey, unknown>).has(LANGUAGE_CHANGED_KEY)) {
       t.renderer.domElement.setAttribute('aria-label', sceneSummary(this.project, this.readOnly));
     }
     if (rebuilt || hassChanged || changed.has('project') || changed.has('showThermalHeatmap')) {
@@ -636,10 +640,10 @@ export class HomeArchitect3DView extends LitElement {
           @pointerup=${this.walkthroughHudDrag.handlePointerUp}
           @pointercancel=${this.walkthroughHudDrag.handlePointerUp}
         >
-          ${renderDragHandle(this.walkthroughHudDrag, 'Déplacer la barre de navigation')}
-          <span class="walkthrough-hud-badge">🚶 Visite virtuelle</span>
-          <span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / Flèches pour marcher</span>
-          <span>• Glisser pour pivoter à 360°</span>
+          ${renderDragHandle(this.walkthroughHudDrag, localize('view3d.walkthrough_drag'))}
+          <span class="walkthrough-hud-badge">🚶 ${localize('view3d.walkthrough')}</span>
+          <span>${[...localize('view3d.walkthrough_keys')].map(key => html`<kbd>${key}</kbd>`)} ${localize('view3d.walkthrough_walk')}</span>
+          <span>• ${localize('view3d.walkthrough_look')}</span>
         </div>
       ` : nothing}
     `;
@@ -654,7 +658,7 @@ export class HomeArchitect3DView extends LitElement {
       renderer = new WebGLRenderer({ antialias: true, powerPreference: 'default' });
     } catch (err) {
       console.warn('[home-architect] Vue 3D WebGL indisponible :', err);
-      this.dispatchEvent(new CustomEvent<View3DMessageDetail>('view3d-error', { detail: { message: RENDERER_ERROR } }));
+      this.dispatchEvent(new CustomEvent<View3DMessageDetail>('view3d-error', { detail: { message: localize('view3d.renderer_error') } }));
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));

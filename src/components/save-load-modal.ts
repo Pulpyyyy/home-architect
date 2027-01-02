@@ -1434,10 +1434,10 @@ export class HomeArchitectSaveLoadModal extends LitElement {
             <span class="modal-icon" aria-hidden="true">${isDuplicate ? '📑' : (saving ? '💾' : '📂')}</span>
             <div>
               <h2 class="modal-title" id=${TITLE_ID}>
-                ${isDuplicate ? 'Dupliquer le plan vers un autre étage' : localize(saving ? 'ui.saveload.title_save' : 'ui.saveload.title_load')}
+                ${localize(isDuplicate ? 'ui.saveload.title_duplicate' : (saving ? 'ui.saveload.title_save' : 'ui.saveload.title_load'))}
               </h2>
               <p class="modal-subtitle" id="save-load-subtitle">
-                ${isDuplicate ? 'Choisissez l’étage cible et le nom pour aménager ce nouveau niveau à partir du plan actuel.' : localize(saving ? 'ui.saveload.subtitle_save' : 'ui.saveload.subtitle_load')}
+                ${localize(isDuplicate ? 'ui.saveload.subtitle_duplicate' : (saving ? 'ui.saveload.subtitle_save' : 'ui.saveload.subtitle_load'))}
               </p>
             </div>
           </div>
@@ -1475,7 +1475,7 @@ export class HomeArchitectSaveLoadModal extends LitElement {
               @click=${() => this.handleSave(true)}
             >
               <span aria-hidden="true">📑</span>
-              <span>Créer la copie pour cet étage</span>
+              <span>${localize('ui.saveload.duplicate_submit')}</span>
             </button>
           ` : (saving && !readOnly ? html`
             <button
