@@ -36,6 +36,7 @@ import {
   ActiveTool, BackgroundPlan, EntityBinding, ExportFrame, FloorTexture, FurnitureMaterial, GridConfig, HomeArchitectProject, Opening, Point, PublishInfo, Room, SelectedElements,
   Wall, WallTexture
 } from './core/types';
+import { windowSashes } from './canvas/opening-symbols';
 import { FLOOR_MATERIAL_CATALOG, FURNITURE_MATERIAL_CATALOG, WALL_MATERIAL_CATALOG, materialLabel } from './core/materials';
 import type { SvgParseResult } from './core/svg-parser';
 import { LANGUAGE_CHANGED_KEY, LocalizeController, formatNumber, localize, setLanguage } from './i18n';
@@ -2408,6 +2409,15 @@ export class HomeArchitectPanel extends LitElement {
       : undefined;
     const hasDoor = selection.openingIds.some(id => this.project.openings.find(op => op.id === id)?.type === 'door');
     const hasGarageDoor = selection.openingIds.some(id => this.project.openings.find(op => op.id === id)?.type === 'garage_door');
+    /** Réglage montré seulement s'il est celui de toutes les ouvertures choisies de ces types. */
+    const everyOpening = (types: ReadonlyArray<Opening['type']>, test: (op: Opening) => boolean) => {
+      const chosen = this.project.openings.filter(op => selection.openingIds.includes(op.id) && types.includes(op.type));
+      return chosen.length > 0 && chosen.every(test);
+    };
+    const everyDoor = (flipSide: boolean, flipDirection: boolean) =>
+      everyOpening(['door'], op => !!op.flipSide === flipSide && !!op.flipDirection === flipDirection);
+    const everyWindow = (test: (op: Opening) => boolean) => everyOpening(['window', 'french_window'], test);
+    const hasWidth = (width: number) => (op: Opening) => Math.abs(op.width - width) < 0.005;
     const hasWindow = selection.openingIds.some(id => {
       const op = this.project.openings.find(o => o.id === id);
       return op && (op.type === 'window' || op.type === 'french_window');
@@ -2518,15 +2528,15 @@ export class HomeArchitectPanel extends LitElement {
           ${hasDoor ? html`
             <div class="hud-options-group" role="group" aria-labelledby="hud-door-label">
               <span class="hud-label" id="hud-door-label">${localize('panel.hud.door')}</span>
-              ${option(!this.doorFlipSide && this.doorFlipDirection, localize('panel.hud.door_right_in'), localize('panel.hud.door_right_in_title'), () => this.updateSelectedDoorConfig(false, true))}
-              ${option(!this.doorFlipSide && !this.doorFlipDirection, localize('panel.hud.door_left_in'), localize('panel.hud.door_left_in_title'), () => this.updateSelectedDoorConfig(false, false))}
-              ${option(this.doorFlipSide && !this.doorFlipDirection, localize('panel.hud.door_left_out'), localize('panel.hud.door_left_out_title'), () => this.updateSelectedDoorConfig(true, false))}
-              ${option(this.doorFlipSide && this.doorFlipDirection, localize('panel.hud.door_right_out'), localize('panel.hud.door_right_out_title'), () => this.updateSelectedDoorConfig(true, true))}
+              ${option(everyDoor(false, true), localize('panel.hud.door_right_in'), localize('panel.hud.door_right_in_title'), () => this.updateSelectedDoorConfig(false, true))}
+              ${option(everyDoor(false, false), localize('panel.hud.door_left_in'), localize('panel.hud.door_left_in_title'), () => this.updateSelectedDoorConfig(false, false))}
+              ${option(everyDoor(true, false), localize('panel.hud.door_left_out'), localize('panel.hud.door_left_out_title'), () => this.updateSelectedDoorConfig(true, false))}
+              ${option(everyDoor(true, true), localize('panel.hud.door_right_out'), localize('panel.hud.door_right_out_title'), () => this.updateSelectedDoorConfig(true, true))}
             </div>
             <div class="hud-options-group" role="group" aria-label=${localize('panel.hud.opening_width')}>
               <span class="hud-label">${localize('panel.hud.opening_width')}</span>
               ${[0.73, 0.83, 0.90, 1.20].map(w =>
-                option(this.currentOpeningWidth === w, formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
+                option(everyOpening(['door'], hasWidth(w)), formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
               )}
             </div>
           ` : nothing}
@@ -2546,7 +2556,7 @@ export class HomeArchitectPanel extends LitElement {
             <div class="hud-options-group" role="group" aria-label=${localize('panel.hud.opening_width')}>
               <span class="hud-label">${localize('panel.hud.opening_width')}</span>
               ${[2.40, 2.50, 3.00, 4.00, 5.00].map(w =>
-                option(this.currentOpeningWidth === w, formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
+                option(everyOpening(['garage_door'], hasWidth(w)), formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
               )}
             </div>
           ` : nothing}
@@ -2554,14 +2564,14 @@ export class HomeArchitectPanel extends LitElement {
           ${hasWindow ? html`
             <div class="hud-options-group" role="group" aria-labelledby="hud-window-label">
               <span class="hud-label" id="hud-window-label">${localize('panel.hud.window')}</span>
-              ${option(this.windowSashCount === 1, localize('panel.hud.window_single'), localize('panel.hud.window_single_title', { size: formatLength(0.90) }), () => this.updateSelectedWindowConfig('window', 1, 0.90))}
-              ${option(this.windowSashCount === 2, localize('panel.hud.window_double'), localize('panel.hud.window_double_title', { size: formatLength(1.40) }), () => this.updateSelectedWindowConfig('window', 2, 1.40))}
-              ${option(false, localize('panel.hud.window_bay'), localize('panel.hud.window_bay_title', { size: formatLength(2.00) }), () => this.updateSelectedWindowConfig('french_window', 2, 2.00))}
+              ${option(everyWindow(op => op.type === 'window' && windowSashes(op) === 1), localize('panel.hud.window_single'), localize('panel.hud.window_single_title', { size: formatLength(0.90) }), () => this.updateSelectedWindowConfig('window', 1, 0.90))}
+              ${option(everyWindow(op => op.type === 'window' && windowSashes(op) === 2), localize('panel.hud.window_double'), localize('panel.hud.window_double_title', { size: formatLength(1.40) }), () => this.updateSelectedWindowConfig('window', 2, 1.40))}
+              ${option(everyWindow(op => op.type === 'french_window'), localize('panel.hud.window_bay'), localize('panel.hud.window_bay_title', { size: formatLength(2.00) }), () => this.updateSelectedWindowConfig('french_window', 2, 2.00))}
             </div>
             <div class="hud-options-group" role="group" aria-label=${localize('panel.hud.opening_width')}>
               <span class="hud-label">${localize('panel.hud.opening_width')}</span>
               ${[0.80, 1.00, 1.20, 1.40, 1.80, 2.00, 2.40].map(w =>
-                option(this.currentOpeningWidth === w, formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
+                option(everyWindow(hasWidth(w)), formatLength(w), localize('panel.hud.opening_width_title'), () => this.updateSelectedOpeningsWidth(w))
               )}
             </div>
           ` : nothing}
