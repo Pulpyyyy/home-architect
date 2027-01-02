@@ -216,12 +216,13 @@ const SHAPES: Record<string, ShapeBuilder> = {
     ]
   }),
   straight_stairs: (w, l) => {
-    const steps = 12;
+    // Comme le symbole 2D : treize marches, la plus haute au bout de la flèche.
+    const steps = 13;
     const stepL = l / steps;
     const stepH = 2.50 / steps;
     const parts = [];
     for (let i = 0; i < steps; i++) {
-      parts.push(box(-w / 2, -l / 2 + i * stepL, w / 2, l / 2, 0, (i + 1) * stepH, 'wood'));
+      parts.push(box(-w / 2, -l / 2, w / 2, l / 2 - i * stepL, 0, (i + 1) * stepH, 'wood'));
     }
     return {
       bodyRole: 'wood',
