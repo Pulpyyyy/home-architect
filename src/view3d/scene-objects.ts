@@ -7,6 +7,7 @@ import { ElementRef } from '../canvas/selection';
 import { Rgba } from './colors';
 import { MaterialSet, Palette3D, toColor } from './materials';
 import { LeafModel, OpeningModel, Prism, SceneModel, SurfaceRole, floorColor } from './scene-builder';
+import { Seams, alongSide, seamsOf, weld } from './seams';
 import { FloorTextureType, getFloorTexture } from './textures';
 
 /**
@@ -78,7 +79,8 @@ class GeometryBuffers {
     const texCoords = flip ? [uvP, uvR, uvQ] : [uvP, uvQ, uvR];
     for (let idx = 0; idx < 3; idx++) {
       const v = verts[idx];
-      this.positions.push(v.x, v.y, v.z);
+      // Arrondis : deux volumes qui se touchent ont exactement les mêmes sommets.
+      this.positions.push(weld(v.x), weld(v.y), weld(v.z));
       this.normals.push(normal.x, normal.y, normal.z);
       this.colors.push(color.r, color.g, color.b);
       const uv = texCoords[idx];
@@ -121,8 +123,35 @@ function addCap(buffers: GeometryBuffers, poly: readonly Point[], y: number, nor
   }
 }
 
-/** Prisme vertical : faces latérales, dessus, et dessous s'il est décollé du sol. */
-function addPrism(buffers: GeometryBuffers, prism: Prism, colorOf: (role: SurfaceRole, own?: Rgba) => Color): void {
+function isConvex(poly: readonly Point[]): boolean {
+  const turns = poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const c = poly[(i + 2) % poly.length];
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  });
+  return turns.every(t => t > -1e-9) || turns.every(t => t < 1e-9);
+}
+
+/** Face horizontale d'un prisme à la hauteur y, triangulée ; `stops` : sommets des voisins à prendre au passage, arête par arête. */
+function addPrismCap(buffers: GeometryBuffers, prism: Prism, y: number, normal: Vector3, stops: ReadonlyArray<readonly number[]>, color: Color): void {
+  const poly = prism.polygon;
+  if (stops.every(list => list.length === 0) || !isConvex(poly)) {
+    addCap(buffers, poly, y, normal, color);
+    return;
+  }
+  // En éventail depuis le milieu : un sommet au milieu d'une arête ne donne aucun triangle plat.
+  const at = (p: Point) => new Vector3(p.x, y, p.y);
+  const uv = (p: Point) => new Vector2(p.x, p.y);
+  const middle = { x: poly.reduce((sum, p) => sum + p.x, 0) / poly.length, y: poly.reduce((sum, p) => sum + p.y, 0) / poly.length };
+  const outline = poly.flatMap((_, i) => [0, ...stops[i]].map(t => alongSide(prism, i, t)));
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    buffers.triangle(at(middle), at(a), at(b), normal, color, uv(middle), uv(a), uv(b));
+  });
+}
+
+/** Prisme vertical : faces latérales (`seams` : leurs parties visibles et les sommets des voisins), dessus, et dessous s'il est décollé du sol. */
+function addPrism(buffers: GeometryBuffers, prism: Prism, colorOf: (role: SurfaceRole, own?: Rgba) => Color, seams: Seams): void {
   const poly = prism.polygon;
   const area = signedArea(poly);
   if (poly.length < 3 || Math.abs(area) < 1e-8 || prism.top - prism.bottom < 1e-5) return;
@@ -135,19 +164,27 @@ function addPrism(buffers: GeometryBuffers, prism: Prism, colorOf: (role: Surfac
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     if (length < 1e-7) continue;
     const normal = new Vector3((orient * (b.y - a.y)) / length, 0, (-orient * (b.x - a.x)) / length);
-    const a0 = new Vector3(a.x, prism.bottom, a.y);
-    const b0 = new Vector3(b.x, prism.bottom, b.y);
-    const b1 = new Vector3(b.x, prism.top, b.y);
-    const a1 = new Vector3(a.x, prism.top, a.y);
-    buffers.triangle(a0, b0, b1, normal, side);
-    buffers.triangle(a0, b1, a1, normal, side);
+    for (const { from, to, low, high } of seams.bands(prism, i)) {
+      const [left, right] = [from, to].map(t => {
+        const p = alongSide(prism, i, t);
+        return [low, ...seams.heights(p).filter(z => z > low + 1e-5 && z < high - 1e-5), high].map(z => new Vector3(p.x, z, p.y));
+      });
+      // Bande de triangles entre les deux montants : chaque sommet d'un voisin y est.
+      for (let l = 0, r = 0; l + 1 < left.length || r + 1 < right.length;) {
+        const up = r + 1 === right.length || (left.length + right.length > 4 && l + 1 < left.length && left[l + 1].y <= right[r + 1].y);
+        buffers.triangle(left[l], right[r], up ? left[l + 1] : right[r + 1], normal, side);
+        if (up) l++;
+        else r++;
+      }
+    }
   }
-  addCap(buffers, poly, prism.top, UP, prism.topRole ? colorOf(prism.topRole) : side);
-  if (prism.bottom > 1e-4) addCap(buffers, poly, prism.bottom, DOWN, side);
+  const stops = poly.map((_, i) => seams.stops(prism, i));
+  addPrismCap(buffers, prism, prism.top, UP, stops, prism.topRole ? colorOf(prism.topRole) : side);
+  if (prism.bottom > 1e-4) addPrismCap(buffers, prism, prism.bottom, DOWN, stops, side);
 }
 
 /** Géométrie (couleurs par sommet) d'un ensemble de prismes, null s'il est vide. */
-export function prismGeometry(prisms: readonly Prism[], palette: Palette3D): BufferGeometry | null {
+export function prismGeometry(prisms: readonly Prism[], palette: Palette3D, seams: Seams = seamsOf(prisms)): BufferGeometry | null {
   const cache = new Map<string, Color>();
   const colorOf = (role: SurfaceRole, own?: Rgba): Color => {
     const c = own ?? palette.roles[role];
@@ -160,7 +197,7 @@ export function prismGeometry(prisms: readonly Prism[], palette: Palette3D): Buf
     return color;
   };
   const buffers = new GeometryBuffers();
-  for (const prism of prisms) addPrism(buffers, prism, colorOf);
+  for (const prism of prisms) addPrism(buffers, prism, colorOf, seams);
   return buffers.toGeometry();
 }
 
@@ -182,8 +219,8 @@ export function pickRefOf(object: Object3D | null): PickRef | null {
 }
 
 /** Maillages opaque et vitré d'un ensemble de prismes, ajoutés à `parent`. */
-function addMeshes(parent: Object3D, prisms: readonly Prism[], materials: MaterialSet, shadows: { cast: boolean; receive: boolean }): Mesh | null {
-  const solid = prismGeometry(prisms.filter(p => p.role !== 'glass'), materials.palette);
+function addMeshes(parent: Object3D, prisms: readonly Prism[], materials: MaterialSet, shadows: { cast: boolean; receive: boolean }, seams?: Seams): Mesh | null {
+  const solid = prismGeometry(prisms.filter(p => p.role !== 'glass'), materials.palette, seams);
   const glass = prismGeometry(prisms.filter(p => p.role === 'glass'), materials.palette);
   let opaque: Mesh | null = null;
   if (solid) {
@@ -213,11 +250,11 @@ export function poseLeaf(leaf: BuiltLeaf, t: number): void {
   pivot.rotation.y = -(model.angle + model.swing * t);
 }
 
-function buildOpening(model: OpeningModel, materials: MaterialSet): { group: Group; built: BuiltOpening } {
+function buildOpening(model: OpeningModel, materials: MaterialSet, seams: Seams): { group: Group; built: BuiltOpening } {
   const group = new Group();
   setPick(group, { kind: 'opening', id: model.openingId });
   const meshes: Mesh[] = [];
-  const frame = addMeshes(group, model.frame, materials, { cast: true, receive: true });
+  const frame = addMeshes(group, model.frame, materials, { cast: true, receive: true }, seams);
   if (frame) meshes.push(frame);
   const leaves = model.leaves.map(leafModel => {
     const pivot = new Group();
@@ -261,9 +298,11 @@ export function buildSceneObjects(model: SceneModel, materials: MaterialSet): Bu
   root.name = 'home-architect-plan';
   const pickables: Object3D[] = [];
 
+  // Murs et cadres se touchent sans bouger : leurs faces communes ne se voient jamais.
+  const seams = seamsOf([...model.walls.flatMap(w => w.prisms), ...model.openings.flatMap(o => o.frame.filter(p => p.role !== 'glass'))]);
   const walls = new Map<string, Mesh>();
   for (const wall of model.walls) {
-    const geometry = prismGeometry(wall.prisms, palette);
+    const geometry = prismGeometry(wall.prisms, palette, seams);
     if (!geometry) continue;
     const mesh = new Mesh(geometry, materials.surface);
     mesh.castShadow = true;
@@ -276,7 +315,7 @@ export function buildSceneObjects(model: SceneModel, materials: MaterialSet): Bu
 
   const openings = new Map<string, BuiltOpening>();
   for (const opening of model.openings) {
-    const { group, built } = buildOpening(opening, materials);
+    const { group, built } = buildOpening(opening, materials, seams);
     root.add(group);
     openings.set(opening.openingId, built);
     pickables.push(group);
