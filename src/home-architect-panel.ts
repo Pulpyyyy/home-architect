@@ -2484,10 +2484,10 @@ export class HomeArchitectPanel extends LitElement {
                   }}
                 >
                   <option value="default" ?selected=${selectedWall?.height === undefined}>Plafond (${formatMeters(effectiveCeilingHeight(this.project))})</option>
-                  <option value="1.20" ?selected=${selectedWall?.height === 1.20}>1.20 m (Mi-hauteur / Escalier)</option>
-                  <option value="1.00" ?selected=${selectedWall?.height === 1.00}>1.00 m (Muret)</option>
-                  <option value="0.50" ?selected=${selectedWall?.height === 0.50}>0.50 m (Garde-corps bas)</option>
-                  <option value="1.80" ?selected=${selectedWall?.height === 1.80}>1.80 m (Séparation)</option>
+                  <option value="1.2" ?selected=${selectedWall?.height === 1.20}>1.20 m (Mi-hauteur / Escalier)</option>
+                  <option value="1" ?selected=${selectedWall?.height === 1.00}>1.00 m (Muret)</option>
+                  <option value="0.5" ?selected=${selectedWall?.height === 0.50}>0.50 m (Garde-corps bas)</option>
+                  <option value="1.8" ?selected=${selectedWall?.height === 1.80}>1.80 m (Séparation)</option>
                 </select>
               </label>
               <label class="hud-color" title="Revêtement / Texture des murs sélectionnés (2D &amp; 3D)">
@@ -2700,11 +2700,11 @@ export class HomeArchitectPanel extends LitElement {
                   }}
                 >
                   <option value="default" ?selected=${selectedBinding.elevation === undefined}>Auto (1.20 m)</option>
-                  <option value="0.30" ?selected=${selectedBinding.elevation === 0.30}>0.30 m (Prise basse / multiprise)</option>
-                  <option value="0.90" ?selected=${selectedBinding.elevation === 0.90}>0.90 m (Plan de travail)</option>
-                  <option value="1.10" ?selected=${selectedBinding.elevation === 1.10}>1.10 m (Interrupteur)</option>
-                  <option value="1.60" ?selected=${selectedBinding.elevation === 1.60}>1.60 m (Applique / Yeux)</option>
-                  <option value="2.40" ?selected=${selectedBinding.elevation === 2.40}>2.40 m (Plafond / Suspension)</option>
+                  <option value="0.3" ?selected=${selectedBinding.elevation === 0.30}>0.30 m (Prise basse / multiprise)</option>
+                  <option value="0.9" ?selected=${selectedBinding.elevation === 0.90}>0.90 m (Plan de travail)</option>
+                  <option value="1.1" ?selected=${selectedBinding.elevation === 1.10}>1.10 m (Interrupteur)</option>
+                  <option value="1.6" ?selected=${selectedBinding.elevation === 1.60}>1.60 m (Applique / Yeux)</option>
+                  <option value="2.4" ?selected=${selectedBinding.elevation === 2.40}>2.40 m (Plafond / Suspension)</option>
                 </select>
               </label>
 

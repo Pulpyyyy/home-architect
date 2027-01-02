@@ -10226,10 +10226,10 @@ ${wn(i)}`}}st("fr",{"export.title":"Exporter le plan vers Lovelace","export.subt
                   @change=${p=>{const f=p.target.value;this.updateSelectedWallsHeight(f==="default"?void 0:parseFloat(f))}}
                 >
                   <option value="default" ?selected=${a?.height===void 0}>Plafond (${et(Yt(this.project))})</option>
-                  <option value="1.20" ?selected=${a?.height===1.2}>1.20 m (Mi-hauteur / Escalier)</option>
-                  <option value="1.00" ?selected=${a?.height===1}>1.00 m (Muret)</option>
-                  <option value="0.50" ?selected=${a?.height===.5}>0.50 m (Garde-corps bas)</option>
-                  <option value="1.80" ?selected=${a?.height===1.8}>1.80 m (Séparation)</option>
+                  <option value="1.2" ?selected=${a?.height===1.2}>1.20 m (Mi-hauteur / Escalier)</option>
+                  <option value="1" ?selected=${a?.height===1}>1.00 m (Muret)</option>
+                  <option value="0.5" ?selected=${a?.height===.5}>0.50 m (Garde-corps bas)</option>
+                  <option value="1.8" ?selected=${a?.height===1.8}>1.80 m (Séparation)</option>
                 </select>
               </label>
               <label class="hud-color" title="Revêtement / Texture des murs sélectionnés (2D &amp; 3D)">
@@ -10425,11 +10425,11 @@ ${wn(i)}`}}st("fr",{"export.title":"Exporter le plan vers Lovelace","export.subt
                   @change=${p=>{const f=p.target.value,y=f==="default"?void 0:parseFloat(f);this.updateSelectedBindingElevation(y)}}
                 >
                   <option value="default" ?selected=${t.elevation===void 0}>Auto (1.20 m)</option>
-                  <option value="0.30" ?selected=${t.elevation===.3}>0.30 m (Prise basse / multiprise)</option>
-                  <option value="0.90" ?selected=${t.elevation===.9}>0.90 m (Plan de travail)</option>
-                  <option value="1.10" ?selected=${t.elevation===1.1}>1.10 m (Interrupteur)</option>
-                  <option value="1.60" ?selected=${t.elevation===1.6}>1.60 m (Applique / Yeux)</option>
-                  <option value="2.40" ?selected=${t.elevation===2.4}>2.40 m (Plafond / Suspension)</option>
+                  <option value="0.3" ?selected=${t.elevation===.3}>0.30 m (Prise basse / multiprise)</option>
+                  <option value="0.9" ?selected=${t.elevation===.9}>0.90 m (Plan de travail)</option>
+                  <option value="1.1" ?selected=${t.elevation===1.1}>1.10 m (Interrupteur)</option>
+                  <option value="1.6" ?selected=${t.elevation===1.6}>1.60 m (Applique / Yeux)</option>
+                  <option value="2.4" ?selected=${t.elevation===2.4}>2.40 m (Plafond / Suspension)</option>
                 </select>
               </label>
 
