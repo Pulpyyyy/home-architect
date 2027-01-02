@@ -285,6 +285,54 @@ describe('déplacement de murs : jonctions préservées et pièces mises à jour
     expect(translateSelection(project, set, { x: -4, y: 0 })).toBeNull();
   });
 
+  /** Deux pièces séparées par `t`, qui bute au milieu de `w2` ; un petit mur `u` bute sur `t`. */
+  const teeProject = (): HomeArchitectProject => {
+    const project = makeProject();
+    return {
+      ...project,
+      walls: [
+        ...project.walls,
+        { id: 't', start: { x: 4, y: 1 }, end: { x: 0, y: 1 }, thickness: 0.1, type: 'partition' },
+        { id: 'u', start: { x: 2, y: 1 }, end: { x: 2, y: 2 }, thickness: 0.1, type: 'partition' }
+      ],
+      openings: [...project.openings, { id: 'ot', wallId: 't', type: 'door', offset: 2.5, width: 0.8 } as Opening],
+      rooms: [
+        { ...project.rooms[0], polygon: rectanglePolygon({ x: 0, y: 0 }, { x: 4, y: 1 }) },
+        { ...project.rooms[0], id: 'r2', polygon: rectanglePolygon({ x: 0, y: 1 }, { x: 4, y: 3 }) }
+      ]
+    };
+  };
+
+  it('mur traversé : le mur qui bute dessus s\'allonge, ses baies restent en place', () => {
+    const project = teeProject();
+    const move = (id: string, delta: Point) => translateSelection(project, buildMoveSet(project, selectOnly({ kind: 'wall', id })), delta);
+    const next = move('w2', { x: 0.5, y: 0 })!;
+    expect(wall(next, 't')).toMatchObject({ start: { x: 4.5, y: 1 }, end: { x: 0, y: 1 } });
+    expect(next.openings.find(o => o.id === 'ot')!.offset).toBeCloseTo(3);
+    expect(wall(next, 'u')).toBe(wall(project, 'u'));
+    // Les deux pièces restent rectangulaires, sommets du T compris
+    expect(next.rooms.map(r => r.areaM2)).toEqual([4.5, 9]);
+    for (const room of next.rooms) expect(new Set(room.polygon.map(p => p.x))).toEqual(new Set([0, 4.5]));
+    // Déplacé en biais, le mur entraîné garde sa direction ; dans son propre axe, le mur traversé ne l'entraîne pas
+    expect(wall(move('w2', { x: 0.5, y: 0.2 })!, 't').start).toEqual({ x: 4.5, y: 1 });
+    expect(wall(move('w2', { x: 0, y: -0.2 })!, 't')).toBe(wall(project, 't'));
+    // Le petit mur suit le mur sur lequel il bute ; dépassé par lui, le déplacement est refusé
+    expect(wall(move('t', { x: 0, y: 0.3 })!, 'u')).toMatchObject({ start: { x: 2, y: 1.3 }, end: { x: 2, y: 2 } });
+    expect(move('t', { x: 0, y: 1.2 })).toBeNull();
+  });
+
+  it('pièce dessinée jusqu\'au nu des murs : l\'arête suit d\'un bloc, sauf si un mur resté en place la prolonge', () => {
+    const base = makeProject();
+    const half = (id: string, x0: number, x1: number): Wall => ({ id, start: { x: x0, y: 1.5 }, end: { x: x1, y: 1.5 }, thickness: 0.1, type: 'partition' });
+    const project = (walls: Wall[]): HomeArchitectProject => ({
+      ...base, openings: [], walls: [...base.walls, ...walls], rooms: [{ ...base.rooms[0], polygon: rectanglePolygon({ x: -0.1, y: 1.5 }, { x: 4.1, y: 3.1 }) }]
+    });
+    const ys = (p: HomeArchitectProject) => translateSelection(p, buildMoveSet(p, selectOnly({ kind: 'wall', id: 'c' })), { x: 0, y: 0.2 })!.rooms[0].polygon.map(q => q.y).sort();
+    expect(ys(project([half('c', 0, 4)]))).toEqual([1.7, 1.7, 3.1, 3.1]);
+    expect(ys(project([half('c', 0.1, 3)]))).toEqual([1.7, 1.7, 3.1, 3.1]);
+    expect(ys(project([half('c', 0, 2), half('d', 2, 4)]))).toEqual([1.5, 1.7, 3.1, 3.1]);
+  });
+
   it('extrémité de mur : les murs joints et le sommet de la pièce suivent', () => {
     const project = makeProject();
     const next = moveWallEndpoint(project, 'w1', 'end', { x: 5, y: 0 }) as HomeArchitectProject;

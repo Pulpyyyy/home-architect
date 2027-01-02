@@ -29,6 +29,12 @@ export const MIN_ROOM_AREA = 0.1;
 /** Deux sommets plus proches que cette distance (m) sont confondus dans un contour de pièce. */
 const DUPLICATE_VERTEX_TOLERANCE = 1e-3;
 
+/** Sinus de l'angle en dessous duquel un mur est considéré comme parallèle à celui qu'il touche (environ 6°). */
+const MIN_CROSSING = 0.1;
+
+/** Longueur (m) d'arête de pièce à partir de laquelle un mur la porte. */
+const MIN_CARRIED = 0.1;
+
 const ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 
 function round3(p: Point): Point {
@@ -137,6 +143,40 @@ function movedPoint(p: Point, moves: readonly PointMove[]): Point | null {
   return samePoint(q, p) ? null : q;
 }
 
+/** Mur en cours de déplacement et son décalage. */
+interface WallShift {
+  wall: Wall;
+  delta: Point;
+}
+
+/** Abscisse (m depuis start) d'un point posé sur l'axe d'un mur ou son prolongement, null s'il en est écarté. */
+function alongAxis(wall: Wall, p: Point): number | null {
+  const length = SnappingEngine.wallLength(wall);
+  if (!(length > 0)) return null;
+  const u = { x: (wall.end.x - wall.start.x) / length, y: (wall.end.y - wall.start.y) / length };
+  const rel = { x: p.x - wall.start.x, y: p.y - wall.start.y };
+  return Math.abs(rel.y * u.x - rel.x * u.y) > JOIN_TOLERANCE ? null : rel.x * u.x + rel.y * u.y;
+}
+
+/**
+ * Nouvelle place d'un point posé sur l'axe d'un mur déplacé, entre ses deux bouts (jonction en T) : il glisse le long de
+ * `along`, l'arête ou le mur qui y arrive, jusqu'au nouvel axe. Ce qui y arrive garde ainsi sa direction, et un mur
+ * déplacé dans son propre axe n'entraîne rien. Null si le point n'est pas sur l'axe (`anywhere` : ou son
+ * prolongement) ou si `along` lui est parallèle.
+ */
+function slideWithAxis(p: Point, along: Point, { wall, delta }: WallShift, anywhere = false): Point | null {
+  const s = alongAxis(wall, p);
+  const length = SnappingEngine.wallLength(wall);
+  const reach = Math.hypot(along.x, along.y);
+  if (s === null || !(reach > 0) || (!anywhere && (s < 0 || s > length))) return null;
+  const u = { x: (wall.end.x - wall.start.x) / length, y: (wall.end.y - wall.start.y) / length };
+  const v = { x: along.x / reach, y: along.y / reach };
+  const facing = v.y * u.x - v.x * u.y;
+  if (Math.abs(facing) < MIN_CROSSING) return null;
+  const t = (delta.y * u.x - delta.x * u.y) / facing;
+  return { x: p.x + v.x * t, y: p.y + v.y * t };
+}
+
 /**
  * Recale les ouvertures des murs modifiés : une translation d'un bloc ne change pas leur offset ; si une
  * seule extrémité bouge, l'ouverture garde sa distance à l'extrémité fixe ; si les deux bougent
@@ -175,6 +215,36 @@ function adjustOpenings(
   return changed ? out : openings;
 }
 
+/** L'arête p-n est-elle portée par `wall`, sans qu'un mur resté en place porte la partie qui le dépasse du côté de `p` ? */
+function isCarriedBy(wall: Wall, p: Point, n: Point, others: readonly Wall[]): boolean {
+  const sp = alongAxis(wall, p);
+  const sn = alongAxis(wall, n);
+  if (sp === null || sn === null) return false;
+  const length = SnappingEngine.wallLength(wall);
+  const covered = (from: number, to: number) => Math.min(Math.max(sp, sn), Math.max(from, to)) - Math.max(Math.min(sp, sn), Math.min(from, to));
+  if (covered(0, length) <= JOIN_TOLERANCE) return false;
+  return !others.some(o => {
+    const from = alongAxis(wall, o.start);
+    const to = alongAxis(wall, o.end);
+    // Seul compte un mur du côté de `p`
+    return from !== null && to !== null && covered(from, to) > MIN_CARRIED && (from + to > length) === (sp > length / 2);
+  });
+}
+
+/**
+ * Sommet de pièce posé sur l'axe d'un mur déplacé : il glisse le long de l'arête qui n'est pas sur ce mur. Un contour
+ * dépasse souvent le bout de l'axe (il va jusqu'au nu d'un mur voisin) : l'arête portée par le mur suit d'un bloc.
+ */
+function slideVertex(p: Point, neighbours: readonly [Point, Point], shifts: readonly WallShift[], fixed: readonly Wall[]): Point | null {
+  for (const shift of shifts) {
+    for (const [n, other] of [neighbours, [neighbours[1], neighbours[0]]]) {
+      const q = slideWithAxis(p, { x: p.x - n.x, y: p.y - n.y }, shift, isCarriedBy(shift.wall, p, other, fixed));
+      if (q) return samePoint(round3(q), p) ? null : round3(q);
+    }
+  }
+  return null;
+}
+
 /**
  * Applique des déplacements de jonction aux murs (extrémités) et aux pièces (sommets), translate d'un
  * bloc les pièces `rigidRoomIds`, recale les ouvertures et recalcule la surface des pièces déformées.
@@ -183,7 +253,8 @@ function adjustOpenings(
 function applyPointMoves(
   project: HomeArchitectProject,
   moves: readonly PointMove[],
-  rigid?: { roomIds: ReadonlySet<string>; delta: Point }
+  rigid?: { roomIds: ReadonlySet<string>; delta: Point },
+  shifts: readonly WallShift[] = []
 ): HomeArchitectProject | null {
   const before = new Map<string, Wall>();
   const after = new Map<string, Wall>();
@@ -200,6 +271,7 @@ function applyPointMoves(
     if (SnappingEngine.wallLength(w) < MIN_WALL_LENGTH) return null;
   }
 
+  const fixed = project.walls.filter(w => !shifts.some(s => s.wall.id === w.id));
   let roomsChanged = false;
   const rooms = project.rooms.map(room => {
     if (rigid && rigid.roomIds.has(room.id)) {
@@ -208,8 +280,8 @@ function applyPointMoves(
       return { ...room, polygon: room.polygon.map(p => round3({ x: p.x + rigid.delta.x, y: p.y + rigid.delta.y })) };
     }
     let changed = false;
-    const polygon = room.polygon.map(p => {
-      const q = movedPoint(p, moves);
+    const polygon = room.polygon.map((p, i, all) => {
+      const q = movedPoint(p, moves) ?? (findMove(p, moves) ? null : slideVertex(p, [all[(i + all.length - 1) % all.length], all[(i + 1) % all.length]], shifts, fixed));
       if (!q) return p;
       changed = true;
       return q;
@@ -231,7 +303,8 @@ function applyPointMoves(
 /**
  * Translate l'ensemble `set` de `delta` mètres. Les extrémités des murs non déplacés qui touchent un
  * mur déplacé (jonction à 1 cm près) suivent, de même que les sommets des pièces posés sur ces
- * jonctions (surface recalculée) : le plan reste fermé. Les roomId sont ensuite recalculés.
+ * jonctions (surface recalculée) : le plan reste fermé. Un bout ou un sommet posé sur l'axe d'un mur
+ * déplacé, entre ses deux bouts, glisse jusqu'au nouvel axe. Les roomId sont ensuite recalculés.
  * Null si le déplacement écraserait un mur connecté (longueur < MIN_WALL_LENGTH).
  */
 export function translateSelection(project: HomeArchitectProject, set: MoveSet, delta: Point): HomeArchitectProject | null {
@@ -244,7 +317,22 @@ export function translateSelection(project: HomeArchitectProject, set: MoveSet, 
       if (!findMove(p, moves)) moves.push({ from: p, to: { x: p.x + delta.x, y: p.y + delta.y } });
     }
   }
-  const moved = applyPointMoves(project, moves, { roomIds: new Set(set.roomIds), delta });
+  const shifts = project.walls.filter(w => wallIds.has(w.id)).map((wall): WallShift => ({ wall, delta }));
+  for (const wall of project.walls) {
+    if (wallIds.has(wall.id)) continue;
+    for (const [p, other] of [[wall.start, wall.end], [wall.end, wall.start]]) {
+      if (findMove(p, moves)) continue;
+      for (const shift of shifts) {
+        const to = slideWithAxis(p, { x: p.x - other.x, y: p.y - other.y }, shift);
+        if (!to) continue;
+        // Le mur déplacé a dépassé l'autre bout : le mur entraîné se retournerait.
+        if ((to.x - other.x) * (p.x - other.x) + (to.y - other.y) * (p.y - other.y) <= 0) return null;
+        moves.push({ from: p, to });
+        break;
+      }
+    }
+  }
+  const moved = applyPointMoves(project, moves, { roomIds: new Set(set.roomIds), delta }, shifts);
   if (!moved) return null;
 
   const shift = (p: Point) => round3({ x: p.x + delta.x, y: p.y + delta.y });
