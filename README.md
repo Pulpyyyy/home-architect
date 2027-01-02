@@ -315,3 +315,11 @@ Home Architect est un projet open-source développé avec passion pour la commun
 * 💬 **Forum HACF** : [Fil de discussion officiel Home Architect](https://forum.hacf.fr/t/le-studio-de-cao-et-de-plans-detage-interactifs-pour-home-assistant-lovelace/84465)
 * 🐙 **Dépôt GitHub** : [SocrateMobile/home-architect](https://github.com/SocrateMobile/home-architect)
 * 🐛 **Signaler un bug / Suggérer une idée** : [GitHub Issues](https://github.com/SocrateMobile/home-architect/issues)
+
+---
+
+## 🙏 Crédits & Contributeurs
+
+Merci aux membres de la communauté qui contribuent à améliorer Home Architect :
+
+* **[@Pulpyyyy](https://github.com/Pulpyyyy)** — Correction de l'orientation du soleil dans la vue 3D selon l'orientation Nord du plan ([#2](https://github.com/SocrateMobile/home-architect/pull/2))
