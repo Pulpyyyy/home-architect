@@ -3,6 +3,14 @@ from __future__ import annotations
 
 from typing import Any
 
+try:
+    import habluetooth.util as _habt_util
+
+    if not hasattr(_habt_util, "recover_adapter"):
+        _habt_util.recover_adapter = lambda *_args, **_kwargs: None  # type: ignore[attr-defined]
+except ImportError:
+    pass
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
