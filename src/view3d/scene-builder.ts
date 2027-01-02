@@ -776,7 +776,8 @@ export function lightSources(project: HomeArchitectProject, hass: HassDisplayCon
     lights.push({
       bindingId: b.id,
       position: b.position,
-      height: Math.max(0.5, height),
+      // Hauteur choisie pour la lampe, sinon sous le plafond de la pièce.
+      height: typeof b.elevation === 'number' ? Math.max(0.05, b.elevation) : Math.max(0.5, height),
       color: lightColor(st),
       level: brightness === null ? 1 : Math.min(1, Math.max(0, brightness / 255))
     });
