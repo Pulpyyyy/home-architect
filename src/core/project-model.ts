@@ -349,7 +349,7 @@ function normalizeRooms(list: unknown): Room[] {
     const height = positiveOrUndefined(r.height, MAX_HEIGHT);
     if (areaId) room.area_id = areaId;
     if (color) room.color = color;
-    if (texture && texture !== 'none') room.texture = texture;
+    if (texture) room.texture = texture;
     if (icon) room.icon = icon;
     if (height !== undefined) room.height = height;
     rooms.push(room);

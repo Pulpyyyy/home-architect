@@ -159,7 +159,7 @@ const TEXTURE_CACHE = new Map<FloorTextureType, Texture | null>();
  * sinon déduit selon le nom de la pièce ou son icône MDI.
  */
 export function detectFloorTexture(room: { name?: string; icon?: string; color?: string; texture?: string }): FloorTextureType {
-  if (room.texture && room.texture !== 'none') {
+  if (room.texture) {
     return room.texture as FloorTextureType;
   }
   const text = `${room.name ?? ''} ${room.icon ?? ''}`

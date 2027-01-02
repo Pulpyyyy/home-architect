@@ -47,7 +47,7 @@ export interface RoomModalSaveDetail {
   /** True : la pièce suit la hauteur par défaut du projet (ne pas enregistrer room.height). */
   inheritHeight: boolean;
   color: string;
-  /** Texture procédurale 2D/3D du sol ('none' ou undefined pour couleur unie). */
+  /** Texture procédurale 2D/3D du sol : 'none' pour la couleur unie, undefined pour un motif 3D choisi d'après le nom de la pièce. */
   texture?: FloorTexture;
   /** Appliquer cette texture de sol à toutes les pièces du plan. */
   applyToAllRooms?: boolean;
@@ -659,7 +659,7 @@ export class HomeArchitectRoomModal extends LitElement {
   private color: string = DEFAULT_ROOM_COLOR;
 
   @state()
-  private texture: FloorTexture = 'none';
+  private texture: FloorTexture | undefined = undefined;
 
   @state()
   private applyTextureToAllRooms: boolean = false;
@@ -699,7 +699,7 @@ export class HomeArchitectRoomModal extends LitElement {
       this.heightText = formatHeight(customHeight ? this.room.height as number : this.projectDefaultHeight);
       this.areaId = this.room.area_id ?? '';
       this.color = this.room.color || DEFAULT_ROOM_COLOR;
-      this.texture = this.room.texture ?? 'none';
+      this.texture = this.room.texture;
     }
   }
 
@@ -818,7 +818,7 @@ export class HomeArchitectRoomModal extends LitElement {
       height,
       inheritHeight: this.inheritHeight,
       color: this.color,
-      texture: this.texture !== 'none' ? this.texture : undefined,
+      texture: this.texture,
       applyToAllRooms: this.applyTextureToAllRooms,
       area_id: this.areaId || null
     };
@@ -890,6 +890,17 @@ export class HomeArchitectRoomModal extends LitElement {
       <div class="form-group">
         <span class="form-label" id="room-texture-label">Texture / Revêtement de sol (2D & 3D)</span>
         <div class="textures-grid" role="radiogroup" aria-labelledby="room-texture-label">
+          <button
+            type="button"
+            role="radio"
+            class="texture-pill ${this.texture ? '' : 'active'}"
+            aria-checked=${this.texture ? 'false' : 'true'}
+            title=${localize('panel.floor.auto_title')}
+            @click=${() => { this.texture = undefined; }}
+          >
+            <span class="texture-swatch-box" aria-hidden="true">✨</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${localize('panel.floor.auto')}</span>
+          </button>
           ${FLOOR_MATERIAL_CATALOG.map(preset => {
             const checked = this.texture === preset.id;
             const label = materialLabel(preset);

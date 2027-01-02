@@ -1449,26 +1449,21 @@ export class HomeArchitectPanel extends LitElement {
     this.selectedRoomForEdit = null;
     if (!detail) return;
     const updatedRooms = mapChanged(this.project.rooms, r => {
-      if (detail.applyToAllRooms && detail.texture) {
-        if (r.id === detail.roomId) {
-          const next: Room = { ...r, name: detail.name, color: detail.color, texture: detail.texture };
-          if (detail.inheritHeight) delete next.height;
-          else next.height = detail.height;
-          if (detail.area_id) next.area_id = detail.area_id;
-          else delete next.area_id;
-          return next;
-        }
-        return { ...r, texture: detail.texture };
+      if (r.id !== detail.roomId) {
+        if (!detail.applyToAllRooms || r.texture === detail.texture) return r;
+        const other: Room = { ...r };
+        if (detail.texture) other.texture = detail.texture;
+        else delete other.texture;
+        return other;
       }
-      if (r.id !== detail.roomId) return r;
       const next: Room = { ...r, name: detail.name, color: detail.color };
       if (detail.inheritHeight) delete next.height;
       else next.height = detail.height;
       if (detail.area_id) next.area_id = detail.area_id;
       else delete next.area_id;
-      if (detail.texture && detail.texture !== 'none') next.texture = detail.texture;
+      if (detail.texture) next.texture = detail.texture;
       else delete next.texture;
-      const unchanged = next.name === r.name && next.color === r.color && next.height === r.height && next.area_id === r.area_id && (next.texture ?? 'none') === (r.texture ?? 'none');
+      const unchanged = next.name === r.name && next.color === r.color && next.height === r.height && next.area_id === r.area_id && next.texture === r.texture;
       return unchanged ? r : next;
     });
     if (updatedRooms && this.commitProject({ ...this.project, rooms: updatedRooms })) {
@@ -1577,13 +1572,13 @@ export class HomeArchitectPanel extends LitElement {
   }
 
   /** Texture de sol des pièces sélectionnées (HUD). */
-  private updateSelectedRoomTexture(texture: FloorTexture) {
+  private updateSelectedRoomTexture(texture: FloorTexture | undefined) {
     const ids = this.selectedElements.roomIds ?? [];
     if (ids.length === 0) return;
     const rooms = mapChanged(this.project.rooms, r => {
-      if (!ids.includes(r.id) || (r.texture ?? 'none') === texture) return r;
+      if (!ids.includes(r.id) || r.texture === texture) return r;
       const next: Room = { ...r };
-      if (texture && texture !== 'none') next.texture = texture;
+      if (texture) next.texture = texture;
       else delete next.texture;
       return next;
     });
@@ -2455,11 +2450,12 @@ export class HomeArchitectPanel extends LitElement {
                 <select
                   class="hud-texture-select"
                   ?disabled=${this.readOnly}
-                  .value=${selectedRoom.texture ?? 'none'}
-                  @change=${(e: Event) => this.updateSelectedRoomTexture((e.target as HTMLSelectElement).value as FloorTexture)}
+                  .value=${selectedRoom.texture ?? ''}
+                  @change=${(e: Event) => this.updateSelectedRoomTexture(((e.target as HTMLSelectElement).value || undefined) as FloorTexture | undefined)}
                 >
+                  <option value="" title=${localize('panel.floor.auto_title')} ?selected=${!selectedRoom.texture}>${localize('panel.floor.auto')}</option>
                   ${FLOOR_MATERIAL_CATALOG.map(m => html`
-                    <option value=${m.id} ?selected=${(selectedRoom.texture ?? 'none') === m.id}>${m.icon} ${materialLabel(m)}</option>
+                    <option value=${m.id} ?selected=${selectedRoom.texture === m.id}>${m.icon} ${materialLabel(m)}</option>
                   `)}
                 </select>
               </label>
